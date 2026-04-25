@@ -1,0 +1,107 @@
+\chapter{RESULTADOS}
+\label{ch:resultados}
+
+% ============================================
+% NOTA: Este capítulo se completará cuando finalicen los experimentos.
+% La estructura está definida para mantener coherencia con el pipeline
+% experimental del repositorio (src/, configs/, scripts/).
+% ============================================
+
+Este capítulo presenta los resultados obtenidos de la ejecución del diseño metodológico descrito en el Capítulo~\ref{ch:metodologia}. Se reportan los hallazgos tanto en rendimiento predictivo como en estabilidad explicativa para las 144 configuraciones de la matriz experimental.
+
+\section{Análisis Exploratorio de Datos}
+\label{sec:eda}
+
+% TODO: Incluir análisis descriptivo del Elliptic Dataset:
+% - Distribución de clases (lícitas vs. ilícitas vs. desconocidas)
+% - Distribución temporal por timesteps (49 timesteps)
+% - Estadísticas de las 166 features
+% - Distribución de grados del grafo
+% - Visualización de la estructura topológica
+
+\section{Descripción del Pipeline Experimental}
+\label{sec:pipeline}
+
+% TODO: Describir el pipeline completo:
+% - Carga y preprocesamiento (src/data/)
+% - Configuración de escenarios de desbalance (src/data/imbalance.py)
+% - Entrenamiento con Optuna para hiperparámetros (src/training/hyperopt.py)
+% - Ejecución de explicadores (src/explainability/)
+% - Evaluación de estabilidad (src/stability/)
+% - Tracking con MLflow (src/analysis/tracking.py)
+
+\subsection{Configuración de hiperparámetros}
+
+% TODO: Describir el proceso de optimización con Optuna
+% - Espacio de búsqueda
+% - Función objetivo
+% - Número de trials
+% - Mejores hiperparámetros encontrados por configuración
+
+\subsection{Infraestructura computacional}
+
+% TODO: Describir las máquinas utilizadas (configs/ YAML)
+% - Máquina A: GAT + TAGCN
+% - Máquina B: GCN + SAGE (1:1, 1:10)
+% - Máquina C: GCN + SAGE (1:50, 1:100)
+
+\section{Escenarios de Desbalance}
+\label{sec:escenarios}
+
+% TODO: Describir los 4 escenarios de desbalance:
+% - 1:1 (balanceado artificialmente)
+% - 1:10 (desbalance moderado, cercano al ratio natural del dataset)
+% - 1:50 (desbalance severo)
+% - 1:100 (desbalance extremo)
+% Explicar la estrategia de submuestreo utilizada
+
+\section{Resultados de Rendimiento Predictivo}
+\label{sec:resultados_predictivos}
+
+% TODO: Presentar resultados de F1, MCC, PR-AUC para cada combinación:
+% 4 arquitecturas × 4 escenarios × 3 técnicas de balanceo = 48 configuraciones
+
+\subsection{Impacto del desbalance en el rendimiento}
+
+% TODO: Análisis de cómo se degrada F1/MCC/PR-AUC al aumentar el desbalance
+
+\subsection{Comparación entre arquitecturas}
+
+% TODO: Comparación GCN vs. GraphSAGE vs. GAT vs. TAGCN
+
+\subsection{Efecto de las técnicas de balanceo}
+
+% TODO: Comparación None vs. Class Weighting vs. Focal Loss
+
+\section{Resultados de Estabilidad Explicativa}
+\label{sec:resultados_estabilidad}
+
+% TODO: Presentar resultados de Jaccard, Spearman, SHAP Concentration para cada combinación:
+% 48 configuraciones × 3 explicadores = 144 configuraciones totales
+
+\subsection{Estabilidad estocástica}
+
+% TODO: Resultados de múltiples ejecuciones del mismo explicador (stochastic_test.py)
+
+\subsection{Estabilidad ante perturbaciones}
+
+% TODO: Resultados de perturbación topológica (perturbation.py)
+
+\subsection{Fidelidad de las explicaciones}
+
+% TODO: Resultados de Fidelity+ y Fidelity-
+
+\section{Análisis Factorial}
+\label{sec:analisis_factorial}
+
+% TODO: Resultados del análisis ANOVA factorial (src/analysis/factorial.py)
+% - Factores: arquitectura, explicador, balanceo, escenario de desbalance
+% - Variables dependientes: Jaccard, Spearman, F1, MCC
+% - Interacciones significativas
+
+\section{Síntesis de Resultados}
+\label{sec:sintesis_resultados}
+
+% TODO: Tabla resumen con las mejores combinaciones
+% - Mejores tríadas (arquitectura + explicador + balanceo) por escenario
+% - Trade-offs entre rendimiento predictivo y estabilidad explicativa

@@ -47,7 +47,6 @@ logs/
 *.jsonl
 *.pptx
 *.pdf
-overleaf_thesis/
 
 # ───────────────────────────────────────────────
 # MLflow (experiment tracking databases + runs)

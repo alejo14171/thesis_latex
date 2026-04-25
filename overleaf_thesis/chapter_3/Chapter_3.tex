@@ -1,0 +1,247 @@
+\chapter{FUNDAMENTOS DE IA PARA DETECCIÓN DE FRAUDE FINANCIERO}
+\label{ch:fundamentos_ia}
+
+El presente capítulo introduce los fundamentos técnicos del Aprendizaje Automático (\textit{Machine Learning}, ML) y el Aprendizaje Profundo (\textit{Deep Learning}, DL) aplicados al dominio de detección de fraude financiero. La exposición se organiza como una progresión conceptual que parte de los paradigmas tabulares clásicos, transita hacia las \textit{Graph Neural Networks} (GNNs) como respuesta a las limitaciones estructurales de dichos paradigmas, y culmina con la presentación de los métodos de explicabilidad (XAI) y las estrategias de mitigación del desbalance de clases. El propósito de este recorrido es dotar al lector de las bases teóricas y matemáticas necesarias para comprender el diseño experimental que se desarrollará en el Capítulo~\ref{ch:metodologia}.
+
+\section{Del Aprendizaje Automático al Aprendizaje Profundo}
+\label{sec:ml_dl}
+
+\subsection{Aprendizaje Automático: Definición y Paradigmas}
+\label{subsec:ml_paradigmas}
+
+El Aprendizaje Automático constituye un subcampo de la inteligencia artificial orientado al desarrollo de algoritmos capaces de aprender patrones a partir de datos sin ser explícitamente programados para cada tarea específica. En el contexto de detección de fraude financiero, los enfoques de ML han evolucionado desde sistemas basados en reglas deterministas hacia modelos estadísticos que identifican comportamientos anómalos mediante el análisis de características transaccionales.
+
+Los paradigmas fundamentales del ML se clasifican en tres categorías principales. El aprendizaje supervisado entrena modelos a partir de datos etiquetados, donde cada instancia está asociada con una categoría conocida (por ejemplo, ``lícita'' o ``ilícita''); este paradigma es central para la detección AML, donde se busca clasificar transacciones en función de ejemplos históricos verificados, y sus algoritmos clásicos incluyen regresión logística, árboles de decisión, \textit{Random Forest} y \textit{Support Vector Machines} \cite{Unagar2025SurveyXAI}. El aprendizaje no supervisado identifica estructuras ocultas en datos no etiquetados, siendo particularmente útil para la detección de anomalías cuando no se dispone de suficientes ejemplos etiquetados de fraude; técnicas como \textit{clustering} y reducción de dimensionalidad han sido empleadas para identificar patrones transaccionales atípicos. El aprendizaje semi-supervisado combina un pequeño conjunto de datos etiquetados con una gran cantidad de datos sin etiquetar, aprovechando la estructura subyacente de los datos para mejorar el rendimiento del modelo; este paradigma es especialmente relevante en AML, donde las etiquetas verificadas son costosas de obtener debido a la necesidad de investigación manual \cite{Lawal2025AnDataset}.
+
+\subsection{Limitaciones del ML Tabular en Detección AML}
+\label{subsec:limitaciones_ml}
+
+Los métodos tradicionales de ML tratan las transacciones financieras como instancias independientes, representadas mediante vectores de características numéricas extraídas de cada transacción individual: monto, frecuencia, geolocalización, temporalidad, entre otras. Aunque estos enfoques han demostrado capacidad para identificar patrones conocidos de fraude, enfrentan limitaciones estructurales en escenarios contemporáneos de lavado de activos \cite{Unagar2025SurveyXAI}.
+
+La primera limitación radica en su incapacidad para capturar dependencias relacionales. El lavado de dinero no se manifiesta únicamente en las características de una transacción aislada, sino en patrones topológicos que emergen de múltiples transacciones interconectadas: cadenas de dispersión, ciclos transaccionales, estructuras de intermediación artificial y vecindarios sospechosos \cite{Weber2019Anti-MoneyForensics, Lawal2025AnDataset}. Los modelos tabulares, al ignorar estas dependencias, pierden información crítica sobre la estructura de la red financiera.
+
+La segunda limitación es la ingeniería de características manual. Los enfoques clásicos requieren que expertos del dominio diseñen características agregadas que intenten capturar información relacional de forma indirecta (por ejemplo, número de conexiones, promedios de montos de vecinos). Este proceso es laborioso, dependiente del conocimiento experto y potencialmente incompleto frente a tipologías de fraude emergentes \cite{Unagar2025SurveyXAI}.
+
+La tercera limitación concierne a la escalabilidad. A medida que las redes transaccionales crecen en tamaño y complejidad, la construcción manual de características relacionales se vuelve computacionalmente intratable. Este problema es particularmente agudo en ecosistemas de criptomonedas, donde la velocidad y el volumen de transacciones superan ampliamente los flujos financieros tradicionales.
+
+\subsection{El Aprendizaje Profundo como Paradigma de Representación}
+\label{subsec:dl_paradigma}
+
+El Aprendizaje Profundo representa una evolución del ML caracterizada por el uso de arquitecturas neuronales con múltiples capas de procesamiento que aprenden representaciones jerárquicas de los datos de forma automática. A diferencia de los métodos tradicionales que requieren ingeniería manual de características, los modelos de DL son capaces de descubrir automáticamente representaciones útiles directamente desde los datos crudos \cite{Unagar2025SurveyXAI, He2026AnDetection}.
+
+Las redes neuronales profundas han demostrado capacidad excepcional para modelar funciones complejas no lineales en dominios diversos: visión computacional, procesamiento de lenguaje natural, reconocimiento de voz y, más recientemente, análisis de grafos. Su arquitectura multicapa permite que las capas iniciales capturen características de bajo nivel (patrones simples), mientras que capas superiores construyen representaciones abstractas de alto nivel mediante composición jerárquica.
+
+En el contexto de detección AML, el DL ofrece dos ventajas fundamentales: primero, la capacidad de aprender automáticamente características discriminativas desde datos transaccionales sin requerir conocimiento experto previo; segundo, la flexibilidad arquitectónica para incorporar diferentes tipos de datos (atributos numéricos, secuencias temporales, estructuras de grafos) dentro de un marco unificado \cite{He2026AnDetection}.
+
+No obstante, esta potencia representacional introduce un desafío crítico: la opacidad. Los modelos de DL operan como ``cajas negras'' cuyo proceso interno de decisión es difícil de interpretar, generando una tensión entre desempeño predictivo y auditabilidad en dominios regulados como AML \cite{Gawantka2024AExplanations}. Esta tensión motiva la necesidad de métodos de explicabilidad que se abordarán en la Sección~\ref{sec:xai_gnns}.
+
+\section{Graph Neural Networks: Fundamentos Conceptuales}
+\label{sec:gnns_fundamentos}
+
+\subsection{Representación de Datos Financieros como Grafos}
+\label{subsec:grafos_financieros}
+
+Un grafo $G = (V, E)$ consiste en un conjunto de nodos (vértices) $V$ y un conjunto de aristas (conexiones) $E$ que conectan pares de nodos. En el dominio de transacciones financieras, esta representación es naturalmente adecuada: cada entidad (cuenta bancaria, billetera de criptomonedas, usuario) se modela como un nodo, mientras que cada transacción entre dos entidades constituye una arista dirigida que conecta el nodo origen con el nodo destino \cite{Weber2019Anti-MoneyForensics, Lawal2025AnDataset}.
+
+Formalmente, sea $G = (V, E, \mathbf{X}, \mathbf{y})$ un grafo donde $V = \{v_1, v_2, \ldots, v_N\}$ representa el conjunto de $N$ nodos (entidades financieras), $E \subseteq V \times V$ representa el conjunto de aristas (transacciones), $\mathbf{X} \in \mathbb{R}^{N \times F}$ es la matriz de características de nodos donde cada fila $\mathbf{x}_i \in \mathbb{R}^F$ contiene $F$ características del nodo $v_i$, y $\mathbf{y} \in \{0,1\}^N$ es el vector de etiquetas donde $y_i = 1$ indica actividad ilícita.
+
+En el \textit{Elliptic Dataset}, cada nodo representa una transacción de Bitcoin con 166 características que incluyen estadísticas agregadas del flujo transaccional (número de entradas y salidas, montos totales), características temporales y propiedades topológicas locales. Las aristas conectan transacciones que comparten direcciones Bitcoin, capturando así el flujo de fondos en la red \cite{Weber2019Anti-MoneyForensics, Lawal2025AnDataset}. Esta formulación gráfica permite expresar explícitamente las dependencias relacionales que los modelos tabulares ignoran. Por ejemplo, una transacción puede ser benigna cuando se analiza aisladamente, pero sospechosa cuando se observa su posición dentro de una cadena de dispersión (\textit{peel chain}) o su proximidad a servicios de mezcla conocidos (\textit{mixers}).
+
+\subsection{El Paradigma de Message Passing}
+\label{subsec:message_passing}
+
+Las \textit{Graph Neural Networks} operan bajo el principio de \textit{message passing} (paso de mensajes), un marco computacional donde cada nodo actualiza iterativamente su representación mediante la agregación de información de sus vecinos en el grafo \cite{Du2017TopologyNetworks, He2026AnDetection}. El proceso general de una capa GNN se puede descomponer en tres operaciones fundamentales.
+
+La primera operación es la generación de mensajes (\textit{message function}). Para cada nodo $v_i$, se generan mensajes desde sus vecinos $\mathcal{N}(v_i)$ usando una función parametrizada:
+\[ m_{ji}^{(k)} = \text{MESSAGE}^{(k)}(\mathbf{h}_j^{(k-1)}, \mathbf{h}_i^{(k-1)}, e_{ji}) \]
+donde $\mathbf{h}_i^{(k-1)}$ es la representación del nodo $i$ en la capa anterior, $\mathbf{h}_j^{(k-1)}$ es la representación de un vecino $j$, y $e_{ji}$ representa las características de la arista.
+
+La segunda operación es la agregación de mensajes (\textit{aggregation function}). Los mensajes recibidos se combinan mediante una función de agregación invariante a permutaciones (\textit{permutation-invariant}):
+\[ \mathbf{m}_i^{(k)} = \text{AGGREGATE}^{(k)} \left( \{m_{ji}^{(k)} : j \in \mathcal{N}(v_i)\} \right) \]
+Las funciones comunes de agregación incluyen suma ($\sum$), promedio ($\text{mean}$) y máximo ($\max$), entre otras variantes más complejas.
+
+La tercera operación es la actualización de estado (\textit{update function}). La representación del nodo se actualiza combinando su estado anterior con el mensaje agregado:
+\[ \mathbf{h}_i^{(k)} = \text{UPDATE}^{(k)}(\mathbf{h}_i^{(k-1)}, \mathbf{m}_i^{(k)}) \]
+que típicamente se implementa como $\mathbf{h}_i^{(k)} = \sigma(\mathbf{W}^{(k)} [\mathbf{h}_i^{(k-1)} \, \| \, \mathbf{m}_i^{(k)}])$, donde $\mathbf{W}^{(k)}$ son parámetros aprendibles, $\|$ denota concatenación y $\sigma$ es una función de activación no lineal.
+
+Este proceso se repite por $K$ capas, permitiendo que cada nodo agregue información desde vecindarios cada vez más amplios. Después de $K$ iteraciones, la representación de un nodo captura información estructural hasta una distancia de $K$ saltos en el grafo.
+
+\subsection{Ventajas de las GNNs en Detección AML}
+\label{subsec:ventajas_gnns}
+
+Las GNNs ofrecen tres ventajas fundamentales sobre métodos tradicionales en el contexto AML. En primer lugar, explotan explícitamente la topología del grafo, lo que permite identificar patrones relacionales invisibles para modelos tabulares; por ejemplo, pueden detectar que una transacción forma parte de una cadena de dispersión al analizar el patrón de conectividad de sus vecinos hasta múltiples saltos \cite{Weber2019Anti-MoneyForensics, Lawal2025AnDataset}. En segundo lugar, aprenden automáticamente representaciones óptimas de nodos mediante \textit{backpropagation}, eliminando la necesidad de ingeniería manual de características relacionales; las representaciones aprendidas codifican tanto atributos intrínsecos de los nodos como su posición estructural en la red \cite{Du2017TopologyNetworks, He2026AnDetection}. En tercer lugar, arquitecturas como GraphSAGE y GAT poseen capacidad inductiva, es decir, pueden generar representaciones para nodos no vistos durante el entrenamiento mediante la aplicación de funciones de agregación aprendidas, una propiedad crítica en redes financieras dinámicas donde continuamente emergen nuevas entidades y transacciones.
+
+Estudios recientes han demostrado la superioridad de las GNNs en detección AML. Lawal et al. mostraron que modelos basados en grafos superan consistentemente a enfoques tabulares en el \textit{Elliptic Dataset} \cite{Lawal2025AnDataset}, mientras que He et al. confirmaron que las GNNs capturan patrones estructurales complejos que otros métodos pierden \cite{He2026AnDetection}.
+
+\section{Arquitecturas GNN Evaluadas}
+\label{sec:arquitecturas_gnn}
+
+Esta sección presenta las cuatro arquitecturas GNN seleccionadas para el marco comparativo de esta investigación. Cada arquitectura emplea un mecanismo de agregación diferente, lo que permite aislar el efecto de dicho mecanismo sobre la estabilidad explicativa bajo desbalance extremo.
+
+\subsection{Graph Convolutional Networks (GCN)}
+\label{subsec:gcn}
+
+Las \textit{Graph Convolutional Networks}, propuestas por Kipf y Welling, constituyen una de las arquitecturas GNN más influyentes. Su diseño simplifica la convolución espectral en grafos mediante una formulación espacial eficiente \cite{Weber2019Anti-MoneyForensics}. La regla de propagación de una capa GCN se define como:
+\[ \mathbf{H}^{(k+1)} = \sigma(\tilde{\mathbf{D}}^{-1/2} \tilde{\mathbf{A}} \tilde{\mathbf{D}}^{-1/2} \mathbf{H}^{(k)} \mathbf{W}^{(k)}) \]
+donde $\mathbf{H}^{(k)} \in \mathbb{R}^{N \times F_k}$ es la matriz de representaciones de nodos en la capa $k$, $\tilde{\mathbf{A}} = \mathbf{A} + \mathbf{I}$ es la matriz de adyacencia con \textit{self-loops} agregados, $\tilde{\mathbf{D}}$ es la matriz diagonal de grados correspondiente a $\tilde{\mathbf{A}}$, $\mathbf{W}^{(k)} \in \mathbb{R}^{F_k \times F_{k+1}}$ son parámetros aprendibles y $\sigma$ es una función de activación no lineal.
+
+Esta formulación realiza un promedio ponderado normalizado de las características de los vecinos, seguido de una transformación lineal y activación no lineal. La normalización simétrica $\tilde{\mathbf{D}}^{-1/2} \tilde{\mathbf{A}} \tilde{\mathbf{D}}^{-1/2}$ estabiliza el entrenamiento al prevenir que nodos con muchos vecinos dominen la agregación. La principal característica de GCN es su agregación isotrópica: todos los vecinos contribuyen por igual, ponderados únicamente por su grado. Si bien esta simplicidad es computacionalmente eficiente, puede resultar subóptima cuando diferentes vecinos tienen relevancia distinta para la tarea de clasificación. Weber et al. demostraron que GCN aplicada al \textit{Elliptic Dataset} supera significativamente a modelos tabulares clásicos, capturando patrones estructurales de lavado de dinero \cite{Weber2019Anti-MoneyForensics}.
+
+\subsection{GraphSAGE: Aprendizaje Inductivo y Muestreo de Vecindarios}
+\label{subsec:graphsage}
+
+GraphSAGE (\textit{Graph Sample and AggregatE}) introduce dos innovaciones fundamentales: capacidad inductiva mediante funciones de agregación aprendidas y escalabilidad mediante muestreo de vecindarios. La actualización de representación en GraphSAGE se formula como:
+\[ \mathbf{h}_i^{(k)} = \sigma(\mathbf{W}^{(k)} \cdot \text{CONCAT}(\mathbf{h}_i^{(k-1)}, \text{AGG}^{(k)}(\{\mathbf{h}_j^{(k-1)}, \forall j \in \mathcal{N}(v_i)\}))) \]
+donde la función AGG puede adoptar diferentes formas: promedio (\textit{mean}), máximo (\textit{max}) o agregación basada en LSTM aplicada sobre una permutación aleatoria de los vecinos. Para mantener complejidad computacional constante, GraphSAGE muestrea un número fijo $S$ de vecinos en cada capa, lo que previene la explosión exponencial del árbol de computación y permite entrenamiento por \textit{mini-batches}.
+
+La propiedad más relevante de GraphSAGE para esta investigación es su capacidad inductiva: al aprender funciones de agregación generalizables, puede generar representaciones para nodos nunca vistos durante el entrenamiento. Esta propiedad es crítica en redes transaccionales dinámicas donde continuamente emergen nuevas entidades. Además, la flexibilidad en la elección del agregador permite capturar diferentes aspectos de los patrones relacionales presentes en la red financiera.
+
+\subsection{Graph Attention Networks (GAT)}
+\label{subsec:gat}
+
+Las \textit{Graph Attention Networks} incorporan mecanismos de atención que permiten asignar pesos aprendibles a diferentes vecinos, superando la limitación isotrópica de GCN. El mecanismo de atención en GAT se define como:
+\[ \alpha_{ij} = \frac{\exp(\text{LeakyReLU}(\mathbf{a}^T[\mathbf{W}\mathbf{h}_i \, \| \, \mathbf{W}\mathbf{h}_j]))}{\sum_{k \in \mathcal{N}(v_i)} \exp(\text{LeakyReLU}(\mathbf{a}^T[\mathbf{W}\mathbf{h}_i \, \| \, \mathbf{W}\mathbf{h}_k]))} \]
+
+Los coeficientes de atención $\alpha_{ij}$ determinan la importancia del vecino $j$ para el nodo $i$, y la actualización de representación es entonces:
+\[ \mathbf{h}_i^{(k)} = \sigma \left( \sum_{j \in \mathcal{N}(v_i)} \alpha_{ij}^{(k)} \mathbf{W}^{(k)} \mathbf{h}_j^{(k-1)} \right) \]
+
+GAT emplea múltiples cabezas de atención en paralelo (\textit{multi-head attention}), concatenando o promediando sus salidas para estabilizar el aprendizaje y capturar diferentes aspectos relacionales. La agregación anisotrópica que resulta de este mecanismo es teóricamente superior a la de GCN en tareas donde la importancia de los vecinos varía, aunque conlleva un costo computacional mayor debido al cálculo de atención por arista. Un aspecto relevante para esta investigación es que los coeficientes de atención pueden inspeccionarse, ofreciendo una forma parcial de interpretabilidad intrínseca que complementa los métodos XAI post-hoc \cite{Lin2026DetectingLaundering}.
+
+\subsection{TAGCN: Convolución Adaptativa por Topología}
+\label{subsec:tagcn}
+
+La \textit{Topology Adaptive Graph Convolutional Network} (TAGCN) constituye una extensión de las GNNs convencionales que incorpora filtros polinomiales adaptativos para capturar dependencias estructurales de mayor alcance \cite{Du2017TopologyNetworks}. A diferencia de GCN, que emplea una aproximación de primer orden limitada al vecindario inmediato, TAGCN define filtros que pueden agregar información desde múltiples saltos topológicos mediante polinomios de Chebyshev.
+
+La formulación de TAGCN se basa en la teoría de procesamiento de señales en grafos (\textit{Graph Signal Processing}, GSP), donde las convoluciones espectrales en grafos se expresan como filtros polinomiales sobre la matriz de adyacencia normalizada:
+\[ g_\theta(\mathbf{L}) = \sum_{k=0}^{K-1} \theta_k \mathbf{T}_k(\tilde{\mathbf{L}}) \]
+donde $\mathbf{L}$ es el Laplaciano normalizado del grafo, $\tilde{\mathbf{L}} = 2\mathbf{L}/\lambda_{\max} - \mathbf{I}$ es el Laplaciano reescalado al intervalo $[-1, 1]$, $\mathbf{T}_k$ son polinomios de Chebyshev de orden $k$, y $\theta_k$ son parámetros aprendibles. La recursión de Chebyshev permite computar eficientemente los polinomios sin calcular la descomposición espectral completa del grafo:
+\[ \mathbf{T}_0(\mathbf{x}) = 1, \quad \mathbf{T}_1(\mathbf{x}) = \mathbf{x}, \quad \mathbf{T}_k(\mathbf{x}) = 2\mathbf{x}\mathbf{T}_{k-1}(\mathbf{x}) - \mathbf{T}_{k-2}(\mathbf{x}) \]
+
+En la práctica, TAGCN utiliza $K=3$, lo que permite capturar dependencias hasta 2 saltos en el grafo manteniendo una complejidad computacional lineal en el número de aristas \cite{Du2017TopologyNetworks}. Esta capacidad \textit{multi-hop} resulta particularmente relevante para el dominio AML, donde las tipologías de lavado analizadas en el Capítulo~\ref{ch:marco_contextual} ---\textit{peel chains}, \textit{chain hopping}, cadenas de dispersión--- involucran patrones estructurales que se extienden más allá del vecindario inmediato. Du et al. demostraron que TAGCN alcanza resultados competitivos en múltiples \textit{benchmarks} de clasificación de nodos, lo que motivó su inclusión en el marco comparativo de esta investigación \cite{Du2017TopologyNetworks}. Adicionalmente, su fundamentación teórica en procesamiento de señales en grafos proporciona garantías sobre propiedades deseables como invariancia a permutaciones y consistencia con definiciones clásicas de convolución.
+
+\subsection{Síntesis Comparativa de Arquitecturas}
+\label{subsec:sintesis_arquitecturas}
+
+La selección de estas cuatro arquitecturas no es arbitraria, sino que responde a la necesidad de cubrir un espectro representativo de mecanismos de agregación. GCN representa la agregación isotrópica más simple. GraphSAGE introduce la capacidad inductiva y la flexibilidad en la función de agregación. GAT incorpora atención anisotrópica aprendida. TAGCN añade filtros polinomiales adaptativos capaces de operar sobre múltiples saltos topológicos. Esta diversidad permite que el diseño experimental del Capítulo~\ref{ch:metodologia} aísle el efecto del mecanismo de agregación sobre la estabilidad de las explicaciones, una dimensión que la literatura aún no ha explorado de manera sistemática.
+
+Los hiperparámetros específicos de cada arquitectura (número de capas, dimensiones ocultas, tasas de \textit{dropout}, funciones de activación y esquemas de optimización) se detallarán en el Capítulo~\ref{ch:metodologia}, junto con el proceso de optimización mediante Optuna que se empleó para determinar las configuraciones más adecuadas para cada combinación de arquitectura y escenario de desbalance.
+
+\section{El Desafío de la Explicabilidad en GNNs}
+\label{sec:xai_gnns}
+
+\subsection{Necesidad de Interpretabilidad en Contextos Regulados}
+\label{subsec:necesidad_xai}
+
+Las \textit{Graph Neural Networks}, a pesar de su potencia predictiva, operan como modelos altamente opacos cuyo proceso interno de decisión resulta difícil de interpretar para analistas humanos. En dominios como la detección AML, esta opacidad genera tensiones críticas con requisitos operativos y regulatorios \cite{Gawantka2024AExplanations}. Cuando un sistema automatizado identifica una transacción como sospechosa, las instituciones financieras deben poder justificar esta decisión ante reguladores, auditores y potencialmente ante autoridades judiciales. Una predicción sin explicación es insuficiente; se requiere evidencia comprensible sobre qué patrones específicos justificaron la alerta \cite{Unagar2025SurveyXAI, He2026AnDetection}.
+
+La Inteligencia Artificial Explicable (\textit{Explainable AI}, XAI) surge como respuesta a esta necesidad, buscando desarrollar métodos que generen explicaciones comprensibles de las decisiones de modelos complejos sin sacrificar su rendimiento predictivo \cite{Adadi2018PeekingXAI}. En el contexto de GNNs, las explicaciones típicamente buscan identificar qué subgrafo (conjunto de nodos y aristas) es más relevante para la predicción de un nodo específico. La presente investigación considera tres métodos XAI que representan paradigmas complementarios: GNNExplainer (optimización local), PGExplainer (generación parametrizada) y GNNShap (teoría de juegos cooperativos).
+
+\subsection{GNNExplainer: Explicación por Optimización Local}
+\label{subsec:gnnexplainer}
+
+GNNExplainer, propuesto por Ying et al., formula la explicación como un problema de optimización que identifica el subgrafo más compacto que maximiza la predicción del modelo para la clase objetivo \cite{Ying2019Gnnexplainer:Networks}. Formalmente, el objetivo es:
+\[ \max_{G_S} MI(Y, (G_S, X_S)) = H(Y) - H(Y | G = G_S, X = X_S) \]
+donde $G_S$ es el subgrafo explicativo, $X_S$ son las características relevantes y $MI$ denota información mutua. GNNExplainer aprende una máscara continua sobre aristas y características mediante optimización basada en gradientes, y luego discretiza esta máscara para producir el subgrafo explicativo final.
+
+La principal ventaja de GNNExplainer es su flexibilidad: al optimizar para cada instancia de forma independiente, puede adaptarse a la estructura local específica de cada nodo. Sin embargo, esta misma independencia constituye una fuente potencial de inestabilidad, ya que la optimización puede converger a diferentes óptimos locales en distintas ejecuciones, generando explicaciones diferentes para la misma instancia.
+
+\subsection{PGExplainer: Explicación Parametrizada}
+\label{subsec:pgexplainer}
+
+PGExplainer, propuesto por Luo et al., introduce un enfoque parametrizado que aprende una función generadora de explicaciones \cite{Luo2020ParameterizedNetwork}. A diferencia de GNNExplainer, que optimiza para cada instancia independientemente, PGExplainer entrena una red neuronal que predice las probabilidades de importancia de las aristas:
+\[ P(e_{ij}) = \sigma(\text{MLP}([\mathbf{h}_i \, \| \, \mathbf{h}_j])) \]
+
+Esta formulación permite amortización: una vez entrenado, PGExplainer genera explicaciones en tiempo constante sin optimización adicional. La naturaleza parametrizada de PGExplainer introduce una hipótesis relevante para esta investigación: al aprender una función global de generación de explicaciones, este método podría exhibir mayor consistencia entre ejecuciones que GNNExplainer, ya que no depende de la convergencia de una optimización local. No obstante, esta ventaja teórica aún no ha sido verificada de forma rigurosa bajo condiciones de desbalance extremo en el dominio AML.
+
+\subsection{GNNShap: Explicación Basada en Valores de Shapley}
+\label{subsec:gnnshap}
+
+GNNShap, propuesto por Akkas y Azad, adapta los valores de Shapley del dominio tabular al contexto de grafos \cite{Akkas2024Gnnshap:Values}. Para cada arista, GNNShap calcula su contribución marginal promedio sobre todas las posibles coaliciones de aristas:
+\[ \phi_{ij} = \sum_{S \subseteq E \setminus \{e_{ij}\}} \frac{|S|!(|E|-|S|-1)!}{|E|!} [f(S \cup \{e_{ij}\}) - f(S)] \]
+donde $f(S)$ es la predicción del modelo cuando solo las aristas en $S$ están presentes. Esta formulación garantiza propiedades teóricas deseables: eficiencia (las contribuciones suman la predicción total), simetría (aristas con contribuciones idénticas reciben valores iguales) y aditividad. Estas garantías axiomáticas hacen de GNNShap un candidato teóricamente robusto para producir explicaciones estables, aunque el costo computacional de la estimación exacta de los valores de Shapley requiere técnicas de aproximación mediante muestreo.
+
+\subsection{El Problema de la Estabilidad Explicativa}
+\label{subsec:estabilidad_explicativa}
+
+Estudios recientes han revelado que las explicaciones generadas por métodos XAI para GNNs pueden ser altamente inestables: explicaciones para la misma instancia varían significativamente entre ejecuciones, bajo pequeñas perturbaciones del modelo o frente a cambios mínimos en los datos \cite{Gawantka2024AExplanations, Agarwal2022ProbingMethods, Kosan2023GNNX-BENCH:Benchmarking}.
+
+Gawantka et al. propusieron métricas formales para cuantificar esta inestabilidad, mostrando que explicadores ampliamente usados exhiben variabilidad preocupante en sus salidas \cite{Gawantka2024AExplanations}. Agarwal et al. demostraron que muchas explicaciones consideradas ``plausibles'' no son necesariamente fieles al mecanismo interno del modelo \cite{Agarwal2022ProbingMethods}. Kosan et al., mediante un \textit{benchmark} exhaustivo, evidenciaron que el desempeño de explicadores depende fuertemente del protocolo de evaluación \cite{Kosan2023GNNX-BENCH:Benchmarking}.
+
+En el contexto AML, esta inestabilidad es particularmente problemática. Una explicación inestable carece de valor operativo: si el subgrafo explicativo cambia radicalmente en cada ejecución, ninguna de las explicaciones puede considerarse como soporte confiable para decisiones regulatorias. Esta limitación constituye el núcleo motivacional de la presente investigación: evaluar sistemáticamente cómo el desbalance extremo de datos ---característico de escenarios AML reales--- afecta la estabilidad de las explicaciones generadas por los tres métodos XAI presentados, aplicados a las cuatro arquitecturas GNN descritas.
+
+\section{Estrategias de Mitigación del Desbalance de Clases}
+\label{sec:desbalance}
+
+\subsection{El Problema del Desbalance en Detección AML}
+\label{subsec:problema_desbalance}
+
+En escenarios reales de detección de fraude financiero, la clase positiva (transacciones ilícitas) representa una fracción mínima del total de transacciones, pudiendo alcanzar razones de desbalance de 1:1000 o más severas \cite{Rai2025EvaluatingData}. Este desbalance extremo genera múltiples desafíos para el entrenamiento de modelos de ML. Los algoritmos de optimización tienden a minimizar el error total, lo que en presencia de desbalance severo resulta en modelos que clasifican casi todo como la clase mayoritaria (benigna), ignorando la clase minoritaria (fraude). Además, la exactitud (\textit{accuracy}) se convierte en una métrica engañosa: un clasificador trivial que prediga siempre ``benigno'' puede alcanzar 99,9\% de exactitud en un escenario 1:1000, a pesar de no detectar ningún fraude. A nivel de optimización, los gradientes dominados por la clase mayoritaria dificultan el aprendizaje de patrones característicos de la clase minoritaria durante el entrenamiento con \textit{backpropagation}.
+
+\subsection{GraphSMOTE: Sobremuestreo Topológico}
+\label{subsec:graphsmote}
+
+GraphSMOTE constituye una adaptación del algoritmo SMOTE (\textit{Synthetic Minority Over-sampling TEchnique}) al contexto de grafos, diseñada para balancear \textit{datasets} donde las instancias tienen dependencias estructurales \cite{Zhao2021Graphsmote:Networks}. A diferencia de SMOTE tabular, que genera instancias sintéticas mediante interpolación lineal en el espacio de características, GraphSMOTE considera tanto los atributos de los nodos como la topología del grafo.
+
+El algoritmo opera en tres etapas secuenciales. Primero, identifica nodos de la clase minoritaria que tienen al menos un vecino de la clase mayoritaria (nodos frontera), los cuales son candidatos prioritarios para sobremuestreo pues se encuentran en regiones donde la separación entre clases es ambigua. Segundo, para cada nodo frontera $v_i$, selecciona $k$ vecinos más cercanos dentro de la clase minoritaria y genera un nodo sintético mediante interpolación: $\mathbf{x}_{\text{syn}} = \mathbf{x}_i + \lambda (\mathbf{x}_j - \mathbf{x}_i)$ con $\lambda \sim U(0,1)$. Tercero, conecta el nodo sintético a sus $k'$ vecinos más cercanos en el espacio de características, actualizando la estructura del grafo.
+
+GraphSMOTE ha demostrado efectividad en balancear \textit{datasets} de grafos, pero introduce dos preguntas críticas para esta investigación: ¿los nodos sintéticos mejoran o distorsionan las explicaciones? ¿La topología modificada refleja patrones reales de fraude o artefactos del algoritmo? Cabe señalar que, por consideraciones de viabilidad experimental, GraphSMOTE ha sido excluido de la primera versión del diseño experimental, aunque su inclusión se contempla como línea de trabajo futuro en el Capítulo~\ref{ch:perspectivas}.
+
+\subsection{Ponderación de Clases y Funciones de Pérdida}
+\label{subsec:funciones_perdida}
+
+Una alternativa al sobremuestreo es ajustar la función de pérdida para penalizar diferentemente los errores en cada clase. La \textit{cross-entropy} ponderada asigna pesos inversamente proporcionales a la frecuencia de clase:
+\[ \mathcal{L}_{\text{weighted}} = -\sum_{i=1}^{N} w_{y_i} \log p_{y_i}(\mathbf{x}_i), \quad w_c = \frac{N}{k \cdot N_c} \]
+donde $N_c$ es el número de instancias de la clase $c$, $N$ es el total de instancias y $k$ es el número de clases.
+
+La \textit{Focal Loss}, propuesta originalmente para detección de objetos con clases desbalanceadas, reduce el peso de ejemplos bien clasificados y enfoca el aprendizaje en casos difíciles:
+\[ \mathcal{L}_{\text{focal}} = -\sum_{i=1}^{N} \alpha_{y_i} (1 - p_{y_i}(\mathbf{x}_i))^\gamma \log p_{y_i}(\mathbf{x}_i) \]
+El término $(1 - p_{y_i})^\gamma$ reduce la contribución de ejemplos fáciles cuando $p_{y_i}$ es alta, mientras que $\alpha_{y_i}$ balancea la importancia entre clases. Estas dos estrategias ---ponderación de clases y \textit{Focal Loss}--- junto con la ausencia de intervención (ninguna técnica de balanceo), constituyen los tres niveles del factor de balanceo en el diseño experimental de esta tesis.
+
+A diferencia de GraphSMOTE, estas estrategias no alteran la topología del grafo, lo que las hace particularmente relevantes para esta investigación: al preservar la estructura original, permiten evaluar el efecto del ajuste de la función de pérdida sobre la estabilidad explicativa sin introducir confusiones derivadas de la modificación topológica.
+
+\section{Formalización de Métricas de Evaluación}
+\label{sec:metricas}
+
+Para garantizar un análisis riguroso en los capítulos posteriores, resulta indispensable formalizar matemáticamente las métricas que permitirán cuantificar tanto el desempeño predictivo del modelo frente al desbalance extremo, como la estabilidad de las explicaciones generadas por los métodos XAI.
+
+\subsection{Métricas Fundamentales de Clasificación}
+\label{subsec:metricas_basicas}
+
+En los problemas de clasificación binaria como la detección de fraude, el rendimiento de un modelo se evalúa inicialmente a través de la matriz de confusión, la cual tabula las predicciones frente a los valores reales. A partir de esta matriz se definen cuatro componentes básicos: Verdaderos Positivos ($TP$), Falsos Positivos ($FP$), Verdaderos Negativos ($TN$) y Falsos Negativos ($FN$). Utilizando estos valores se construyen las métricas de rendimiento elementales. La precisión (\textit{Precision}) mide la proporción de alertas de fraude generadas por el modelo que son genuinas: $\text{Precision} = TP / (TP + FP)$. La exhaustividad o sensibilidad (\textit{Recall}) mide la proporción del total de fraudes reales que el modelo logró detectar: $\text{Recall} = TP / (TP + FN)$. La especificidad (\textit{Specificity}) mide la proporción de transacciones legítimas que fueron correctamente identificadas como tales: $\text{Specificity} = TN / (TN + FP)$.
+
+Aunque estas métricas proporcionan información valiosa sobre el comportamiento del modelo, evaluarlas de manera aislada o depender de la exactitud global (\textit{accuracy}) resulta altamente engañoso en contextos de desbalance extremo. En estos escenarios, un clasificador trivial que prediga siempre la clase mayoritaria obtendría una exactitud casi perfecta, pero su utilidad operativa para detectar el lavado de dinero sería nula \cite{Rai2025EvaluatingData}.
+
+\subsection{Métricas de Rendimiento Predictivo en Escenarios de Desbalance}
+\label{subsec:metricas_desbalance}
+
+Para abordar las deficiencias de las métricas tradicionales frente al sesgo de la clase mayoritaria, la literatura especializada en detección de fraude recomienda emplear métricas compuestas que integren el desempeño sobre la clase minoritaria y penalicen el desequilibrio entre los errores predictivos.
+
+El F1-Score (calculado sobre la clase minoritaria) es la media armónica entre la precisión y la exhaustividad. A diferencia de la media aritmética, la media armónica penaliza fuertemente los valores bajos, de modo que un modelo solo obtendrá un F1-Score alto si tanto su precisión como su exhaustividad son elevadas de manera simultánea:
+\[ \text{F1-Score} = 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \text{Recall}} \]
+
+El área bajo la curva Precision-Recall (PR-AUC) evalúa la relación directa entre la precisión y la exhaustividad en distintos umbrales de decisión. A diferencia de la curva ROC, que tiende a mostrar un rendimiento inflado en conjuntos de datos desbalanceados debido a la abundancia masiva de verdaderos negativos, un área PR-AUC alta indica que el modelo es capaz de detectar la mayoría de las transacciones ilícitas sin generar un volumen inmanejable de falsas alarmas \cite{Unagar2025SurveyXAI}.
+
+El Coeficiente de Correlación de Matthews (MCC) es ampliamente considerado una de las métricas más robustas frente a clases extremadamente desbalanceadas. Evalúa la calidad de la predicción utilizando los cuatro cuadrantes de la matriz de confusión y produce un valor entre $-1$ y $1$, donde $1$ representa una predicción perfecta, $0$ indica una predicción aleatoria y $-1$ una discordancia total:
+\[ \text{MCC} = \frac{TP \cdot TN - FP \cdot FN}{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}} \]
+
+Su principal ventaja es que solo arroja un puntaje alto si el modelo se desempeña bien en ambas clases, mitigando la influencia del desbalance.
+
+\subsection{Métricas de Estabilidad y Fidelidad Explicativa}
+\label{subsec:metricas_estabilidad}
+
+La estabilidad de un método XAI se refiere a su capacidad para producir explicaciones consistentes en diferentes ejecuciones o frente a pequeñas perturbaciones en el modelo o en los datos \cite{Gawantka2024AExplanations}. En el contexto de GNNs, la explicación para un nodo de interés suele representarse como un subgrafo $G_S = (V_S, E_S)$ extraído del grafo original $G$, generalmente seleccionando el subconjunto de las $K$ aristas más relevantes (\textit{Top-$K$}).
+
+Para cuantificar rigurosamente la variación estructural de estas explicaciones, esta investigación emplea el Índice de Similitud de Jaccard. Si un explicador se ejecuta dos veces independientes sobre el mismo nodo generando dos conjuntos de aristas explicativas $E_{S_1}$ y $E_{S_2}$, el índice de Jaccard se define como:
+\[ J(E_{S_1}, E_{S_2}) = \frac{|E_{S_1} \cap E_{S_2}|}{|E_{S_1} \cup E_{S_2}|} \]
+Un valor de $J = 1$ indica una estabilidad explicativa perfecta (la topología del subgrafo explicativo fue idéntica en ambas instancias), mientras que $J = 0$ indica inestabilidad total (no hay superposición en las aristas identificadas como relevantes).
+
+Complementariamente a la estabilidad, resulta indispensable evaluar si la explicación refleja fidedignamente el mecanismo interno de la red neuronal mediante la fidelidad (\textit{Fidelity}). Esta métrica cuantifica la caída en la probabilidad asignada a la clase predicha $\hat{y}$ cuando el subgrafo explicativo $G_S$ es removido (enmascarado) del grafo original:
+\[ \text{Fidelity} = \frac{1}{N} \sum_{i=1}^{N} \left( P(\hat{y}_i \mid G_i) - P(\hat{y}_i \mid G_i \setminus G_{S_i}) \right) \]
+Una fidelidad alta garantiza que las aristas identificadas por el método XAI eran, efectivamente, la señal topológica de la cual dependía la GNN para realizar su predicción \cite{Agarwal2022ProbingMethods}. La combinación de estabilidad (Jaccard) y fidelidad permite distinguir entre explicaciones que son consistentes pero irrelevantes, y explicaciones que son relevantes pero inconsistentes, dos modos de fallo que tienen implicaciones operativas distintas.
+
+\section{Preparación para el Diseño Experimental}
+\label{sec:preparacion_experimental}
+
+Este capítulo ha establecido los fundamentos técnicos y matemáticos necesarios para comprender el diseño metodológico que se desarrollará en el Capítulo~\ref{ch:metodologia}. La progresión conceptual ---de ML tabular a DL, de DL a GNNs, de GNNs a XAI, y de XAI a la cuestión de la estabilidad bajo desbalance--- refleja la estructura lógica del problema de investigación planteado en el Capítulo 1.
+
+Las cuatro arquitecturas presentadas (GCN, GraphSAGE, GAT, TAGCN) cubren un espectro representativo de mecanismos de agregación. Los tres explicadores seleccionados (GNNExplainer, PGExplainer, GNNShap) representan paradigmas complementarios de generación de explicaciones. Las tres estrategias de balanceo (ninguna, ponderación de clases, \textit{Focal Loss}) permiten evaluar el efecto de la intervención sobre la función de pérdida sin alterar la topología del grafo. Finalmente, las métricas formalizadas (F1-Score, MCC, PR-AUC para rendimiento predictivo; Jaccard y Fidelidad para estabilidad explicativa) proporcionan un marco de evaluación robusto que integra las dos dimensiones centrales de esta investigación. El siguiente capítulo construirá sobre estos fundamentos para desplegar el diseño metodológico completo de la investigación.

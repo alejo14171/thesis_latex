@@ -1,0 +1,204 @@
+\chapter{METODOLOGÍA}
+\label{ch:metodologia}
+
+Este capítulo presenta el diseño metodológico completo de la investigación. A diferencia de los capítulos precedentes, que establecieron los fundamentos teóricos y conceptuales, este capítulo describe con precisión el conjunto de datos utilizado, el pipeline experimental implementado, la infraestructura computacional empleada y cada una de las decisiones de diseño que configuran la matriz experimental de 144 combinaciones. La rigurosidad en la descripción del método resulta esencial para garantizar la reproducibilidad del estudio y para permitir a otros investigadores replicar o extender los resultados presentados en el Capítulo~\ref{ch:resultados}.
+
+\section{Conjunto de Datos: Elliptic Bitcoin Dataset}
+\label{sec:dataset}
+
+\subsection{Descripción General y Procedencia}
+\label{subsec:dataset_descripcion}
+
+Esta investigación emplea el Elliptic Bitcoin Dataset, uno de los pocos grafos de transacciones financieras reales con etiquetas de actividad ilícita disponibles para la comunidad científica. El dataset fue recopilado por la empresa de analítica blockchain Elliptic en colaboración con investigadores del MIT Lincoln Laboratory y publicado por Weber et al. en 2019 \cite{Weber2019Anti-MoneyDataset}. Cada nodo del grafo representa una transacción en la red Bitcoin, y cada arista dirigida indica un flujo de bitcoins entre transacciones. La estructura resultante es un grafo dirigido que captura la topología de los movimientos de valor en la blockchain.
+
+El grafo contiene 203,769 nodos y 234,355 aristas. Cada nodo posee un vector de 166 atributos numéricos, de los cuales los primeros 94 corresponden a características locales de la transacción (monto, comisiones, número de entradas y salidas, entre otras) y los restantes 72 son características agregadas del vecindario de un salto (medias, varianzas, correlaciones de los atributos de las transacciones directamente conectadas). Las identidades de las transacciones fueron anonimizadas por Elliptic para proteger la privacidad de los usuarios, de modo que los nombres de las 166 características no son públicos. El dataset abarca un periodo de aproximadamente dos semanas de actividad en la red Bitcoin, segmentado en 49 intervalos temporales (timesteps) que reflejan el orden cronológico de las transacciones.
+
+Del total de nodos, 42,019 poseen etiquetas conocidas: 4,545 fueron clasificados como ilícitos (vinculados a actividades como fraude, ransomware, mercados oscuros y esquemas Ponzi) y 37,474 fueron clasificados como lícitos (exchanges, servicios de custodia, proveedores de pagos). Los restantes 161,750 nodos permanecen sin etiquetar y constituyen la clase desconocida. Esta distribución genera un desbalance inherente de aproximadamente 1:9 entre nodos ilícitos y lícitos dentro del subconjunto etiquetado, una proporción que resulta aún más extrema si se considera el total de nodos del grafo, donde los nodos ilícitos representan menos del 2\% \cite{Weber2019Anti-MoneyDataset}.
+
+\subsection{División Temporal de los Datos}
+\label{subsec:split_temporal}
+
+La partición de los datos sigue un esquema estrictamente temporal para respetar la causalidad inherente al problema de detección de fraude. Utilizar una partición aleatoria (random split) violaría la estructura temporal del grafo y produciría una sobreestimación del rendimiento predictivo, ya que el modelo tendría acceso a información futura durante el entrenamiento \cite{Weber2019Anti-MoneyDataset}. La partición implementada en este trabajo asigna los timesteps 1 a 34 al conjunto de entrenamiento (aproximadamente el 70\% de los nodos etiquetados), los timesteps 35 a 42 al conjunto de validación (aproximadamente el 15\%), y los timesteps 43 a 49 al conjunto de prueba (el 15\% restante). Esta distribución preserva la progresión cronológica y garantiza que la evaluación del modelo refleje su capacidad de generalización hacia transacciones futuras, un requisito operativo fundamental para cualquier sistema de monitoreo de transacciones.
+
+Solo los nodos con etiquetas conocidas (lícitas o ilícitas) participan en las máscaras de entrenamiento, validación y prueba. Los nodos sin etiquetar permanecen en el grafo durante el entrenamiento transductivo ---sus atributos y aristas contribuyen al proceso de message passing--- pero no generan señal de supervisión ni participan en el cálculo de las métricas de evaluación.
+
+\subsection{Normalización de Atributos}
+\label{subsec:normalizacion}
+
+Previo al entrenamiento, todos los atributos de los nodos se normalizan mediante un StandardScaler (media cero, desviación estándar unitaria). El ajuste del escalador se realiza exclusivamente sobre los nodos del conjunto de entrenamiento para prevenir la fuga de información (\textit{data leakage}) desde los conjuntos de validación y prueba. La transformación resultante se aplica a la totalidad de los nodos del grafo, incluyendo los nodos sin etiquetar, de modo que el proceso de message passing opere sobre distribuciones de atributos homogéneas.
+
+\section{Construcción de los Escenarios de Desbalance}
+\label{sec:escenarios_desbalance}
+
+\subsection{Justificación de los Escenarios}
+\label{subsec:justificacion_escenarios}
+
+El desbalance inherente del Elliptic Dataset (aproximadamente 1:9 entre ilícitos y lícitos en el subconjunto etiquetado) representa una condición relativamente moderada en comparación con los escenarios operativos reales del sector financiero, donde las transacciones sospechosas pueden constituir menos del 0,1\% del volumen total \cite{Europol2025}. Para evaluar la degradación del rendimiento predictivo y la estabilidad explicativa bajo condiciones progresivamente más severas, esta investigación define cuatro escenarios de desbalance controlado que abarcan desde la paridad perfecta hasta una ratio extrema de 1:100.
+
+\subsection{Escenarios Definidos}
+\label{subsec:escenarios_definidos}
+
+Los cuatro escenarios de desbalance se construyen exclusivamente sobre la máscara de entrenamiento, preservando las máscaras de validación y prueba intactas para garantizar una evaluación no sesgada. La generación de escenarios emplea una estrategia dual de submuestreo que depende de la dirección del ajuste requerido.
+
+Para el escenario 1:1 (balanceado), se realiza un submuestreo de nodos lícitos hasta igualar la cantidad de nodos ilícitos disponibles en el conjunto de entrenamiento. Todos los nodos ilícitos permanecen en la máscara y se selecciona aleatoriamente un subconjunto de nodos lícitos de tamaño equivalente. El escenario 1:10 (desbalance moderado) sigue la misma estrategia, reteniendo todos los nodos ilícitos y submuestreando los lícitos hasta alcanzar diez veces la cantidad de nodos ilícitos. Este escenario se aproxima a la distribución natural del dataset y sirve como referencia para comparar el efecto de las intervenciones de balanceo.
+
+Los escenarios 1:50 y 1:100 (desbalance severo y extremo) invierten la dirección del submuestreo: dado que la proporción natural del dataset ya es más equilibrada que estas ratios objetivo, se retienen todos los nodos lícitos y se submuestrean los nodos ilícitos hasta alcanzar la proporción deseada. En el escenario 1:50, se conserva aproximadamente el 2\% de los nodos ilícitos originales en el conjunto de entrenamiento, mientras que en el escenario 1:100 se conserva aproximadamente el 1\%. Esta estrategia de submuestreo inverso simula las condiciones de extrema escasez de ejemplos positivos que caracterizan los entornos operativos de detección de lavado de dinero.
+
+En todos los escenarios, la estructura topológica del grafo permanece intacta: no se eliminan nodos ni aristas del grafo subyacente, sino que se modifica únicamente la máscara de entrenamiento para controlar qué nodos contribuyen a la función de pérdida durante el entrenamiento. Esta decisión de diseño resulta fundamental para esta investigación, ya que permite aislar el efecto del desbalance de la señal de supervisión sin introducir alteraciones en la topología que podrían confundir la evaluación de la estabilidad explicativa. La semilla aleatoria utilizada para el submuestreo es 42 en todas las configuraciones, garantizando la reproducibilidad exacta de cada escenario.
+
+\section{Arquitecturas GNN Evaluadas}
+\label{sec:arquitecturas_implementadas}
+
+\subsection{Configuración Común}
+\label{subsec:config_comun}
+
+Las cuatro arquitecturas evaluadas comparten una estructura general compuesta por capas de convolución grafal apiladas, funciones de activación no lineales y regularización por dropout. Cada modelo recibe como entrada el vector de 166 atributos de cada nodo y produce un vector de salida bidimensional que representa los logits para las clases lícita e ilícita. El entrenamiento se realiza en modo transductivo y \textit{full-batch}: en cada época, la totalidad del grafo participa en el proceso de message passing, y la función de pérdida se calcula exclusivamente sobre los nodos señalados por la máscara de entrenamiento del escenario correspondiente.
+
+Los hiperparámetros base comunes a todas las arquitecturas en la ejecución principal del pipeline son: dimensión oculta de 128 unidades, dos capas de convolución, tasa de dropout de 0,3, optimizador Adam con tasa de aprendizaje de 0,001, y un máximo de 300 épocas con early stopping basado en el MCC de validación y una paciencia de 20 épocas.
+
+\subsection{GCN (Graph Convolutional Network)}
+\label{subsec:impl_gcn}
+
+La implementación de GCN sigue la formulación espectral de Kipf y Welling (2017) \cite{Kipf2017Semi-SupervisedNetworks} mediante capas GCNConv de PyTorch Geometric. Cada capa aplica una convolución espectral con normalización simétrica de la matriz de adyacencia, seguida de una activación ReLU y dropout. La primera capa transforma el espacio de entrada (166 dimensiones) al espacio oculto (128 dimensiones), y la capa final proyecta del espacio oculto a las dos clases de salida.
+
+\subsection{GraphSAGE (Sample and Aggregate)}
+\label{subsec:impl_sage}
+
+GraphSAGE se implementa utilizando capas SAGEConv con agregación por media (\textit{mean aggregation}), siguiendo el diseño de Hamilton, Ying y Leskovec (2017) \cite{Hamilton2017InductiveGraphs}. A diferencia de GCN, GraphSAGE aprende una función de agregación que concatena la representación del nodo central con la media de las representaciones de sus vecinos, lo que le confiere la capacidad de producir embeddings para nodos no observados durante el entrenamiento. La estructura de capas, activaciones y dropout es análoga a la de GCN.
+
+\subsection{GAT (Graph Attention Network)}
+\label{subsec:impl_gat}
+
+La implementación de GAT emplea capas GATConv con mecanismos de atención multi-cabeza, de acuerdo con la formulación de Velickovic et al. (2018) \cite{Velickovic2018GraphNetworks}. Las capas intermedias utilizan cuatro cabezas de atención con concatenación de las salidas, de modo que cada capa intermedia produce un vector de dimensión $128 \times 4 = 512$. La capa final emplea una única cabeza con promediado (en lugar de concatenación) para producir los dos logits de salida. La función de activación entre capas intermedias es ELU en lugar de ReLU, siguiendo la especificación original de GAT. El dropout se aplica tanto a los atributos de los nodos como a los coeficientes de atención.
+
+\subsection{TAGCN (Topology Adaptive Graph Convolutional Network)}
+\label{subsec:impl_tagcn}
+
+TAGCN se implementa mediante capas TAGConv con orden de filtro polinomial $K = 3$, siguiendo la arquitectura de Du et al. (2017) \cite{Du2017TopologyNetworks} y la validación de He et al. (2026) para el Elliptic Dataset \cite{He2026TAGCNAML}. Cada capa TAGConv aprende un filtro polinomial de orden $K$ sobre la matriz de adyacencia, lo que permite capturar patrones topológicos a múltiples escalas dentro de una misma capa. Con $K = 3$, cada capa agrega información del vecindario hasta tres saltos de distancia, otorgando a TAGCN un campo receptivo efectivo mayor que el de GCN o GraphSAGE con el mismo número de capas. La estructura de activaciones y dropout sigue el patrón común ReLU + Dropout.
+
+\section{Técnicas de Mitigación del Desbalance}
+\label{sec:tecnicas_balanceo}
+
+\subsection{Línea Base Sin Balanceo}
+\label{subsec:sin_balanceo}
+
+La configuración sin balanceo utiliza la función de pérdida CrossEntropyLoss estándar de PyTorch, donde todas las clases reciben igual ponderación. Esta configuración establece la línea base contra la cual se evalúa el efecto de las técnicas de mitigación. Bajo desbalance extremo, el gradiente de la función de pérdida estará dominado por la clase mayoritaria (lícita), lo que puede conducir a modelos que trivialmente predicen la clase mayoritaria para todos los nodos.
+
+\subsection{Ponderación de Clases (Class Weighting)}
+\label{subsec:class_weighting}
+
+La ponderación de clases ajusta la contribución de cada clase a la función de pérdida de manera inversamente proporcional a su frecuencia en el conjunto de entrenamiento. Los pesos se calculan mediante la fórmula $w_c = N / (C \cdot n_c)$, donde $N$ es el número total de nodos en la máscara de entrenamiento, $C$ es el número de clases y $n_c$ es el número de nodos de la clase $c$. Estos pesos se inyectan como parámetro de la CrossEntropyLoss de PyTorch, amplificando el gradiente generado por los nodos ilícitos (clase minoritaria) sin alterar la topología del grafo ni la función de pérdida subyacente.
+
+\subsection{Focal Loss}
+\label{subsec:focal_loss}
+
+Focal Loss, propuesta por Lin et al. (2017) \cite{Lin2017FocalLoss}, modifica la CrossEntropy estándar mediante un factor de modulación $(1 - p_t)^\gamma$ que reduce la contribución de los ejemplos fácilmente clasificados y concentra el gradiente en los ejemplos difíciles cercanos al límite de decisión. La implementación utiliza los parámetros $\gamma = 2{,}0$ y $\alpha = 0{,}25$, donde $\alpha$ pondera la importancia relativa de la clase positiva (ilícita). Estos valores siguen la configuración original de Lin et al. y se aplican uniformemente en todas las configuraciones experimentales. A diferencia de la ponderación de clases, que actúa exclusivamente sobre la frecuencia relativa de las clases, Focal Loss opera sobre la confianza de cada predicción individual, lo que potencialmente ofrece una señal de gradiente más informativa para los nodos ilícitos que el modelo clasifica con baja certeza.
+
+\subsection{Exclusión de GraphSMOTE}
+\label{subsec:exclusion_graphsmote}
+
+GraphSMOTE \cite{Zhao2021Graphsmote:Networks} fue considerada inicialmente como técnica de aumento de datos a nivel de grafo, pero se excluye de la primera versión de este estudio. La razón principal es que GraphSMOTE introduce nodos sintéticos y aristas artificiales en el grafo, lo que altera la topología de entrada de las GNNs. Dado que el objetivo central de esta investigación es evaluar la estabilidad de las explicaciones topológicas bajo distintas condiciones de desbalance, la introducción de estructura artificial representaría una variable confusora que impediría atribuir las variaciones en la estabilidad exclusivamente al nivel de desbalance o a la elección del explicador. La evaluación de GraphSMOTE se plantea como extensión futura en el Capítulo~\ref{ch:perspectivas}.
+
+\section{Métodos de Explicabilidad (XAI)}
+\label{sec:metodos_xai_config}
+
+\subsection{Selección de Nodos a Explicar}
+\label{subsec:seleccion_nodos}
+
+Para cada configuración de entrenamiento (escenario, arquitectura, técnica de balanceo), se selecciona un subconjunto de nodos del conjunto de prueba sobre los cuales se generan las explicaciones. En la configuración por máquina, se seleccionan 30 nodos ilícitos del conjunto de prueba utilizando un muestreo aleatorio con semilla fija (42) para garantizar que las mismas transacciones se explican en todas las configuraciones. La restricción a nodos ilícitos responde al foco operativo de la investigación: la estabilidad de las explicaciones resulta particularmente relevante para las alertas positivas que un analista humano debería revisar en un entorno de producción.
+
+\subsection{Configuración de GNNExplainer}
+\label{subsec:config_gnnexplainer}
+
+GNNExplainer \cite{Ying2019GNNExplainer:Networks} se ejecuta utilizando la API nativa de PyTorch Geometric (\texttt{torch\_geometric.explain}). Para cada nodo a explicar, el algoritmo optimiza una máscara suave sobre las aristas del subgrafo computacional y una máscara sobre los atributos del nodo, maximizando la información mutua entre la distribución original del modelo y la distribución condicionada al subgrafo explicativo. La configuración utiliza 200 épocas de optimización con una tasa de aprendizaje de 0,01, generando explicaciones a nivel de modelo (\texttt{explanation\_type="model"}) con máscaras tanto para aristas (\texttt{edge\_mask\_type="object"}) como para atributos (\texttt{node\_mask\_type="attributes"}).
+
+\subsection{Configuración de PGExplainer}
+\label{subsec:config_pgexplainer}
+
+PGExplainer \cite{Luo2020ParameterizedNetwork} se diferencia de GNNExplainer en que entrena una red neuronal paramétrica (MLP) que aprende a generar máscaras de aristas para cualquier nodo, en lugar de optimizar una máscara independiente por nodo. Esta naturaleza paramétrica tiene implicaciones directas para el protocolo de estabilidad: PGExplainer se entrena una vez por réplica (no por nodo), y luego genera explicaciones para todos los nodos seleccionados. El entrenamiento utiliza 30 épocas con una tasa de aprendizaje de 0,003, y se ejecuta sobre un subconjunto de 100 nodos de entrenamiento por eficiencia. Las explicaciones se generan en modo \texttt{explanation\_type="phenomenon"}, donde el explicador se entrena para explicar la predicción del modelo sobre la clase real del nodo, proporcionando la etiqueta verdadera como objetivo.
+
+\subsection{Configuración de GNNShap}
+\label{subsec:config_gnnshap}
+
+GNNShap \cite{Akkas2024Gnnshap:Values} calcula valores SHAP aproximados para cada nodo mediante un esquema de muestreo por permutaciones. Para cada permutación, los atributos del nodo se enmascaran progresivamente (reemplazándolos por la media global de cada atributo) y se mide la contribución marginal de cada atributo a la probabilidad predicha de la clase ilícita. La implementación utiliza 50 muestras de permutación por nodo en las configuraciones por máquina, un compromiso entre la precisión de la estimación y el costo computacional. A diferencia de GNNExplainer y PGExplainer, GNNShap no genera máscaras de aristas sino rankings de importancia de atributos, por lo que las métricas de estabilidad topológica (Jaccard) no son aplicables a este método; la evaluación de estabilidad se basa exclusivamente en la correlación de Spearman entre rankings y en la métrica de SHAP Concentration.
+
+\section{Protocolo de Evaluación de Estabilidad}
+\label{sec:protocolo_estabilidad}
+
+\subsection{Test Estocástico (Stochastic Stability)}
+\label{subsec:test_estocastico}
+
+El test de estabilidad estocástica constituye el protocolo central de esta investigación. Para cada combinación de configuración y método XAI, se ejecutan 20 réplicas independientes del explicador sobre cada nodo seleccionado, variando únicamente la semilla aleatoria que inicializa el proceso de optimización del explicador. Las semillas se generan mediante la fórmula $s_r = 42 + r \times 17$ para $r = 0, 1, \ldots, 19$, produciendo una secuencia determinista pero suficientemente dispersa. Para GNNExplainer, cada réplica re-optimiza la máscara de aristas y atributos desde cero con la nueva semilla. Para PGExplainer, cada réplica re-entrena la MLP paramétrica completa antes de generar las explicaciones para todos los nodos. Para GNNShap, cada réplica re-ejecuta el muestreo por permutaciones con la nueva semilla.
+
+De las $R = 20$ réplicas por nodo se obtienen $R$ subgrafos explicativos (para GNNExplainer y PGExplainer) y $R$ rankings de importancia de atributos (para los tres métodos). La estabilidad se cuantifica mediante comparaciones por pares: el Índice de Jaccard se calcula sobre los $\binom{R}{2} = 190$ pares posibles de subgrafos, y la correlación de Spearman se calcula sobre los 190 pares posibles de rankings de atributos. Se reporta la media y la desviación estándar de estas comparaciones por pares para cada nodo, y posteriormente se agregan los valores promedio por nodo para obtener la estabilidad global de cada configuración.
+
+\subsection{Test de Perturbación (Perturbation Stability)}
+\label{subsec:test_perturbacion}
+
+El test de perturbación evalúa la sensibilidad de las explicaciones frente a modificaciones mínimas en los atributos de entrada. Para cada nodo seleccionado, se genera una explicación de referencia con la semilla base (42) y luego se producen 10 versiones perturbadas del vector de atributos del nodo, inyectando ruido gaussiano $\mathcal{N}(0, \sigma^2)$ para tres niveles de intensidad: $\sigma \in \{0{,}01,\ 0{,}05,\ 0{,}10\}$. Para cada versión perturbada se genera una nueva explicación y se compara contra la explicación de referencia utilizando el Índice de Jaccard (para los subgrafos) y la correlación de Spearman (para los rankings). Este protocolo permite cuantificar la robustez de cada método XAI frente a variaciones infinitesimales en los datos de entrada, un aspecto relevante para la confiabilidad operativa de las explicaciones.
+
+\subsection{Extracción de Subgrafos y Rankings}
+\label{subsec:extraccion}
+
+Para calcular las métricas de estabilidad, las explicaciones generadas por cada método se procesan de forma estandarizada. En el caso de GNNExplainer y PGExplainer, se extrae el subgrafo explicativo seleccionando las $K = 20$ aristas con mayores pesos en la máscara de aristas (\textit{Top-K edges}). Estas aristas conforman un conjunto de pares ordenados que se compara mediante el Índice de Jaccard. Adicionalmente, se extrae un ranking de importancia de atributos a partir de la máscara de atributos (GNNExplainer) o de los valores SHAP (GNNShap), ordenando los atributos de mayor a menor importancia. Los rankings se comparan mediante la correlación de Spearman sobre los $K = 20$ atributos más relevantes.
+
+\section{Métricas de Evaluación}
+\label{sec:metricas_evaluacion}
+
+\subsection{Métricas Predictivas}
+\label{subsec:metricas_pred}
+
+El rendimiento predictivo de cada configuración se evalúa sobre el conjunto de prueba (timesteps 43--49) utilizando tres métricas complementarias, todas ellas formalizadas en la Sección~\ref{sec:metricas} del Capítulo~\ref{ch:fundamentos_ia}. El F1-Score se calcula sobre la clase ilícita (positiva) para capturar la capacidad del modelo de identificar transacciones sospechosas sin generar un exceso de falsos positivos. El MCC (Matthews Correlation Coefficient) proporciona una evaluación balanceada que utiliza los cuatro cuadrantes de la matriz de confusión, lo que lo hace particularmente robusto frente al desbalance extremo. El PR-AUC (Precision-Recall Area Under Curve) evalúa la relación entre precisión y exhaustividad a través de múltiples umbrales de decisión. El criterio de early stopping y la selección de hiperparámetros se basan en el MCC de validación, siguiendo las recomendaciones de la literatura sobre métricas robustas para datos desbalanceados \cite{Rai2025EvaluatingData}.
+
+\subsection{Métricas de Estabilidad}
+\label{subsec:metricas_estab}
+
+La estabilidad de las explicaciones se cuantifica mediante el Índice de Jaccard para la superposición de subgrafos explicativos ($J \in [0, 1]$, donde $J = 1$ indica estabilidad perfecta) y la correlación de Spearman para la concordancia de rankings de atributos ($\rho \in [-1, 1]$, donde $\rho = 1$ indica concordancia total). Ambas métricas se calculan por pares sobre las réplicas estocásticas y se reportan como media y desviación estándar agregadas por nodo y por configuración. Adicionalmente, para GNNShap se calcula la SHAP Concentration (He et al., 2026) \cite{He2026TAGCNAML}, que mide la fracción de la atribución total concentrada en los 10 atributos más relevantes: una concentración alta indica que el modelo depende de pocas características, facilitando la auditabilidad.
+
+\section{Optimización de Hiperparámetros}
+\label{sec:hyperopt}
+
+El pipeline incluye un módulo de optimización de hiperparámetros basado en Optuna con el muestreador TPE (Tree-structured Parzen Estimator) y semilla fija 42 para reproducibilidad. El espacio de búsqueda abarca cuatro dimensiones comunes a todas las arquitecturas: dimensión oculta $\in \{64, 128, 256\}$, número de capas $\in \{2, 3\}$, tasa de dropout $\in \{0{,}1,\ 0{,}2,\ 0{,}3,\ 0{,}5\}$, y tasa de aprendizaje $\in [10^{-4},\ 10^{-2}]$ en escala logarítmica. Para GAT se incluye adicionalmente el número de cabezas de atención $\in \{4, 8\}$, y para TAGCN el orden del filtro polinomial $K \in \{2, 3, 4\}$. La función objetivo maximiza el MCC de validación, y cada estudio ejecuta 20 trials por combinación de arquitectura y técnica de balanceo. Cada trial entrena el modelo durante un máximo de 200 épocas con early stopping de 20 épocas. Los mejores hiperparámetros identificados por Optuna se utilizan para el entrenamiento final reportado en los resultados.
+
+\section{Infraestructura Computacional y Distribución de la Carga}
+\label{sec:infraestructura}
+
+\subsection{Configuración de Máquinas}
+\label{subsec:maquinas}
+
+La ejecución de la matriz experimental de 144 configuraciones se distribuyó entre tres máquinas con GPUs NVIDIA de distintas capacidades. La Máquina A (RTX 4090, 24 GB de VRAM) ejecutó las 72 configuraciones correspondientes a las arquitecturas GAT y TAGCN en los cuatro escenarios de desbalance con las tres técnicas de balanceo, multiplicadas por los tres métodos XAI. La Máquina B (RTX 4060, 8 GB de VRAM) ejecutó 36 configuraciones correspondientes a GCN y GraphSAGE en los escenarios 1:1 y 1:10. La Máquina C (RTX 3050 Laptop, 4 GB de VRAM) ejecutó las 36 configuraciones restantes de GCN y GraphSAGE en los escenarios 1:50 y 1:100.
+
+Esta distribución responde a los requisitos de VRAM de cada arquitectura: GAT con cuatro cabezas de atención requiere aproximadamente tres veces más memoria que GCN para el mismo grafo, y TAGCN con filtros de orden $K = 3$ tiene un consumo similar. Las arquitecturas más ligeras (GCN y GraphSAGE) se asignaron a las GPUs con menor capacidad. Cada máquina utiliza un archivo de configuración YAML independiente que especifica las arquitecturas, los escenarios y los parámetros de explicabilidad ajustados a su capacidad de memoria (50 muestras SHAP en lugar de 100 para las máquinas B y C).
+
+\subsection{Reproducibilidad y Reanudación}
+\label{subsec:reproducibilidad}
+
+El pipeline implementa múltiples mecanismos de reproducibilidad y tolerancia a fallos. Todas las operaciones aleatorias (submuestreo de escenarios, inicialización de modelos, muestreo de permutaciones SHAP, generación de réplicas estocásticas) utilizan semillas fijas y explícitas. El entrenamiento guarda checkpoints de recuperación cada 10 épocas, almacenando no solo los pesos del modelo y el estado del optimizador, sino también los estados de los generadores aleatorios de PyTorch, NumPy y CUDA. El orquestador registra las configuraciones completadas mediante la clase ExperimentTracker, de modo que una ejecución interrumpida por señal SIGTERM o SIGINT puede reanudarse con la bandera \texttt{--resume}, omitiendo las configuraciones ya finalizadas sin duplicar resultados.
+
+\subsection{Tracking y Registro de Resultados}
+\label{subsec:tracking}
+
+Los resultados se registran mediante un sistema dual de tracking. MLflow actúa como backend principal, organizando los resultados en una jerarquía de runs: un run padre por cada configuración de entrenamiento (que registra las métricas predictivas por época) y un run hijo por cada método XAI (que registra las métricas de estabilidad). Simultáneamente, un backup en formato CSV registra cada resultado como una fila con todas las métricas predictivas y de estabilidad, permitiendo la consulta y el análisis estadístico sin depender del servidor de MLflow. La fusión de resultados de las tres máquinas se realiza mediante un script dedicado que concatena los CSV, resuelve posibles duplicados con prioridad por timestamp (el resultado más reciente prevalece) y verifica la cobertura de la matriz experimental.
+
+\section{Análisis Estadístico}
+\label{sec:analisis_estadistico}
+
+\subsection{ANOVA Factorial}
+\label{subsec:anova}
+
+Para identificar los factores y las interacciones que afectan significativamente la estabilidad explicativa, se aplica un ANOVA factorial de tipo II con tres factores: Arquitectura (4 niveles), Técnica de Balanceo (3 niveles) y Método XAI (3 niveles). La variable dependiente es el Índice de Jaccard medio por configuración (o la correlación de Spearman para GNNShap, donde el Jaccard no es aplicable). El ANOVA proporciona los valores $p$ para los efectos principales y las interacciones de segundo y tercer orden, así como los tamaños del efecto ($\eta^2$) calculados como la proporción de la suma de cuadrados de cada factor respecto a la suma de cuadrados total. Los efectos con $p < 0{,}05$ se consideran estadísticamente significativos.
+
+\subsection{Comparaciones Post-Hoc}
+\label{subsec:posthoc}
+
+Para los factores con efectos principales significativos en el ANOVA, se realizan comparaciones post-hoc mediante el test de Tukey HSD (\textit{Honestly Significant Difference}) con un nivel de significancia de $\alpha = 0{,}05$. Este test identifica los pares específicos de niveles del factor que difieren significativamente entre sí, controlando la tasa de error familiar (\textit{family-wise error rate}). El análisis se complementa con un estudio de degradación por escenario de desbalance, que calcula la media, la desviación estándar y los intervalos de confianza al 95\% de las métricas de estabilidad agrupadas por escenario y arquitectura.
+
+\subsection{Matriz de Recomendación}
+\label{subsec:recomendacion}
+
+La síntesis de resultados culmina en una matriz de recomendación que identifica las tríadas (arquitectura, explicador, técnica de balanceo) que satisfacen simultáneamente umbrales mínimos de rendimiento predictivo y estabilidad explicativa. Los umbrales definidos son: F1-Score $\geq 0{,}80$, MCC $\geq 0{,}70$ y Jaccard medio $\geq 0{,}70$. Las configuraciones que superan los tres umbrales se consideran candidatas viables para despliegue operativo. La confianza de cada recomendación se estima mediante intervalos de confianza bootstrap al 95\% con 1,000 remuestreos.
+
+\section{Síntesis del Diseño Metodológico}
+\label{sec:sintesis_metodologia}
+
+La matriz experimental resultante comprende 144 configuraciones únicas: 4 escenarios de desbalance $\times$ 4 arquitecturas GNN $\times$ 3 técnicas de balanceo $\times$ 3 métodos XAI. Cada configuración involucra el entrenamiento de un modelo con optimización de hiperparámetros, la generación de explicaciones para 30 nodos ilícitos del conjunto de prueba, la ejecución de 20 réplicas estocásticas por nodo y la evaluación de tres niveles de perturbación. Este diseño permite responder a la pregunta central de la tesis ---cómo se degrada la estabilidad explicativa bajo desbalance extremo y qué tríada la optimiza--- mediante un análisis factorial riguroso que controla las interacciones entre los factores experimentales. El siguiente capítulo presenta los resultados obtenidos de la ejecución de este diseño.

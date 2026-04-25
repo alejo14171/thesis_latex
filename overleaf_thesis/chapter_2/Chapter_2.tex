@@ -1,0 +1,173 @@
+\chapter{MARCO CONTEXTUAL}
+\label{ch:marco_contextual}
+
+El presente capítulo desarrolla las bases conceptuales y contextuales necesarias para comprender el fenómeno del lavado de dinero desde una perspectiva financiera, regulatoria y operativa, sin abordar aún los fundamentos técnicos de aprendizaje automático o profundo. Su propósito es establecer la magnitud del problema, el andamiaje normativo que lo rodea, las limitaciones de los sistemas de detección convencionales y las particularidades que las criptomonedas introducen en las tipologías de lavado. Este marco permite situar adecuadamente la motivación técnica de la tesis ---la detección mediante modelos basados en grafos y su explicabilidad--- dentro del contexto real en el que estos sistemas deben operar.
+
+\section{El Lavado de Dinero como Fenómeno Financiero Global}
+\label{sec:lavado_global}
+
+\subsection{Definición y naturaleza del lavado de activos}
+
+El lavado de dinero, denominado en el ámbito internacional como \textit{money laundering} (ML), es el proceso mediante el cual fondos obtenidos a través de actividades ilícitas ---narcotráfico, corrupción, trata de personas, tráfico de armas, evasión fiscal, entre otras--- son introducidos en el sistema financiero formal con la apariencia de recursos legítimos \cite{Spotlight2021Cryptocurrencies:Finances, Unagar2025SurveyXAI}. Este fenómeno constituye una amenaza de carácter transversal: no solo sustenta las economías criminales que generan los fondos de origen, sino que además erosiona la integridad de las instituciones financieras, distorsiona los mercados, reduce la confianza en los mecanismos de supervisión y debilita la gobernanza económica de los Estados \cite{Subashi2024CryptocurrenciesLaundering}.
+
+La magnitud del lavado de activos a nivel global es difícil de cuantificar con precisión, pero las estimaciones más citadas, provenientes de la Oficina de las Naciones Unidas contra la Droga y el Delito (UNODC), sitúan el volumen de fondos lavados anualmente entre el 2\,\% y el 5\,\% del Producto Interno Bruto mundial \cite{UNODC2024EstimatingCrimes}. En términos absolutos, esto equivale a una cifra que oscila entre 800.000 millones y 2 billones de dólares estadounidenses por año. Para 2024, considerando el crecimiento del PIB global, se estima que el rango podría haber alcanzado entre 2,22 y 5,54 billones de dólares. Estas cifras subrayan que el lavado de activos no es un fenómeno residual ni marginal, sino una fuerza económica de escala sistémica que compite en magnitud con los presupuestos de defensa de naciones enteras.
+
+Un dato particularmente alarmante es que, según estimaciones del Banco Mundial, solo alrededor del 1\,\% de los reportes de transacciones sospechosas generados a nivel global son efectivamente investigados. Esto refleja una brecha significativa entre la capacidad de generación de alertas y la capacidad institucional de procesarlas, un problema que se abordará con mayor detalle en las secciones dedicadas a los sistemas de monitoreo de transacciones (Sección~\ref{sec:tms}).
+
+\subsection{Las tres etapas del lavado de dinero}
+
+La literatura financiera y criminológica coincide en que el lavado de activos se estructura típicamente en tres etapas secuenciales, aunque en la práctica estas fases pueden superponerse, repetirse o adaptarse según el contexto operativo del esquema criminal \cite{FATF2012InternationalRecommendations}.
+
+La primera etapa corresponde a la colocación (\textit{placement}), en la que los fondos ilícitos son introducidos por primera vez en el sistema financiero. Esta fase es considerada la más vulnerable a la detección, ya que involucra el manejo directo de efectivo o activos de origen criminal. Las técnicas de colocación incluyen el fraccionamiento de depósitos en montos inferiores a los umbrales de reporte (\textit{structuring} o \textit{smurfing}), la compra de instrumentos financieros con efectivo, la utilización de negocios intensivos en efectivo como fachada y, en el contexto digital, la adquisición de criptomonedas en \textit{exchanges} con controles débiles de verificación de identidad.
+
+La segunda etapa es la estratificación (\textit{layering}). Una vez introducidos los fondos en el sistema, esta fase busca separar el dinero de su origen ilícito mediante una serie de transacciones financieras complejas diseñadas para dificultar la trazabilidad. La estratificación puede involucrar transferencias electrónicas entre múltiples cuentas bancarias en diferentes jurisdicciones, la compra y venta sucesiva de activos financieros, el uso de empresas de fachada (\textit{shell companies}) y la conversión entre diferentes tipos de instrumentos. En el contexto de las criptomonedas, esta etapa se ha sofisticado considerablemente mediante el uso de \textit{mixers}, \textit{peel chains} y puentes entre cadenas de bloques, técnicas que se analizarán en detalle en la Sección~\ref{sec:tipologias_cripto}. La estratificación es considerada la fase más compleja del proceso de lavado, y es donde los mecanismos de detección enfrentan los mayores desafíos operativos.
+
+La tercera fase es la integración (\textit{integration}), que cierra el ciclo de lavado reintroduciendo los fondos ya estratificados en la economía formal como recursos aparentemente legítimos. En esta etapa, los criminales pueden adquirir bienes inmuebles, invertir en negocios legítimos, comprar activos de lujo o realizar inversiones financieras convencionales. La integración es particularmente difícil de detectar, ya que los fondos han sido procesados a través de múltiples capas de transacciones y su origen criminal se encuentra sustancialmente disimulado.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=1\textwidth]{chapter_2/images_ch2/money_laundering.png}
+    \caption{Diagrama de flujo que ilustra las tres etapas clásicas del lavado de dinero: colocación, estratificación e integración.}
+    \label{fig:etapas_lavado}
+\end{figure}
+
+\section{Marco Regulatorio Internacional Anti-Lavado de Activos}
+\label{sec:marco_regulatorio}
+
+\subsection{El Grupo de Acción Financiera Internacional (GAFI/FATF)}
+
+El Grupo de Acción Financiera Internacional (GAFI), conocido en inglés como \textit{Financial Action Task Force} (FATF), constituye la máxima autoridad intergubernamental a nivel mundial en la lucha contra el lavado de activos y el financiamiento del terrorismo. Fundado en 1989 por el G-7, el GAFI está conformado actualmente por 39 países miembros y ha establecido los estándares globales que rigen las políticas de prevención y detección de lavado de activos en todo el mundo \cite{FATF2012InternationalRecommendations}.
+
+El instrumento normativo central del GAFI son las 40 Recomendaciones, un conjunto de medidas financieras, legales y de conducta que los países deben implementar para establecer sistemas efectivos de detección, prevención y represión del lavado de activos y el financiamiento del terrorismo (LA/FT). Estas recomendaciones incluyen disposiciones sobre evaluación de riesgos, cooperación nacional, tipificación del delito, medidas de decomiso, debida diligencia del cliente (\textit{Customer Due Diligence}, CDD), registro y reporte de operaciones sospechosas, y cooperación internacional. La relevancia de estas recomendaciones para la presente investigación radica en que establecen el marco normativo que exige a las instituciones financieras disponer de sistemas de monitoreo capaces de identificar, reportar y justificar las alertas de actividad sospechosa.
+
+\subsection{Regulación de activos virtuales y la Regla de Viaje}
+
+Con el crecimiento exponencial de las criptomonedas y los activos virtuales, el GAFI ha actualizado sus directrices para incluir a los Proveedores de Servicios de Activos Virtuales (\textit{Virtual Asset Service Providers}, VASPs) bajo el mismo marco regulatorio que las instituciones financieras tradicionales. Esta extensión normativa reconoce que los activos virtuales presentan riesgos similares ---y en algunos casos superiores--- a los instrumentos financieros tradicionales en términos de potencial para el lavado de activos.
+
+Un componente clave de esta regulación es la denominada Regla de Viaje (\textit{Travel Rule}), que exige a los VASPs recopilar y transmitir datos personales tanto del emisor como del receptor para transferencias que superen los 1.000 dólares o euros. Esta disposición busca replicar en el ecosistema cripto los controles de transparencia que ya existen en las transferencias bancarias internacionales, aunque su implementación efectiva sigue siendo un desafío debido a la naturaleza descentralizada de muchas plataformas.
+
+\subsection{Enfoque de Gestión de Riesgos del Comité de Basilea}
+
+A nivel de supervisión bancaria prudencial, el Comité de Basilea para la Supervisión Bancaria (\textit{Basel Committee on Banking Supervision}) emitió directrices sobre la gestión sólida de riesgos relacionados con el lavado de dinero y el financiamiento del terrorismo \cite{BaselCommitteeonBankingSupervision2020SoundTerrorism}. Estas directrices establecen que los bancos deben implementar políticas y procesos robustos para mantener altos estándares éticos y prevenir el uso indebido de sus servicios para actividades criminales. El enfoque basado en riesgos que promueve el Comité de Basilea es particularmente relevante para esta investigación, ya que implica que los sistemas de detección deben ser capaces no solo de identificar transacciones sospechosas, sino también de priorizar y justificar las alertas generadas en función de su nivel de riesgo.
+
+\subsection{Debida Diligencia del Cliente (KYC)}
+
+En el centro de los marcos regulatorios AML se encuentran los procedimientos de \textit{Know Your Customer} (KYC), que constituyen el componente operativo fundamental para la verificación de identidad de los clientes y la evaluación de sus perfiles de riesgo. Los requisitos de KYC incluyen la Debida Diligencia del Cliente (CDD) y la Debida Diligencia Reforzada (\textit{Enhanced Due Diligence}, EDD) para clientes de alto riesgo, como personas políticamente expuestas (PEPs) o clientes de jurisdicciones de alto riesgo. La efectividad de estos procedimientos depende en gran medida de la capacidad tecnológica de las instituciones para procesar, verificar y monitorear la información recopilada, lo cual conecta directamente con la necesidad de sistemas de monitoreo más sofisticados que los basados en reglas estáticas.
+
+\section{Sistemas Tradicionales de Monitoreo de Transacciones}
+\label{sec:tms}
+
+\subsection{Arquitectura de los sistemas basados en reglas}
+
+Los Sistemas de Monitoreo de Transacciones (\textit{Transaction Monitoring Systems}, TMS) convencionales constituyen la columna vertebral tecnológica del cumplimiento AML en las instituciones financieras desde hace décadas. Estos sistemas se fundamentan en reglas deterministas, listas de vigilancia y umbrales estáticos predefinidos para identificar transacciones potencialmente sospechosas. Su lógica operativa se basa en criterios preestablecidos derivados de patrones conocidos de fraude, tales como cambios súbitos en el volumen de transacciones, ubicaciones geográficas inusuales para compras, o transacciones repetitivas dentro de períodos cortos de tiempo. Aunque este enfoque fue razonable en sus orígenes, su rigidez lo hace inadecuado frente a las tipologías de lavado contemporáneas, que se caracterizan por su capacidad de adaptación y su explotación de patrones relacionales que los sistemas basados en reglas no pueden capturar.
+
+\subsection{El problema de los falsos positivos}
+
+El problema más crítico y ampliamente documentado de los TMS convencionales es su extraordinaria tasa de falsos positivos. Según informes de la industria, entre el 90\,\% y el 98\,\% de todas las alertas generadas por los sistemas de monitoreo de transacciones corresponden a falsos positivos \cite{ForresterConsulting2023True2023}. Esto significa que la abrumadora mayoría de las alertas generadas por estos sistemas no corresponden a actividades genuinamente sospechosas, sino a transacciones legítimas que coincidieron con algún patrón predefinido.
+
+Las consecuencias operativas de esta tasa son profundas. La carga real puede ascender hasta 22 horas por alerta cuando se consideran los procesos completos de investigación y documentación. Esta sobrecarga genera fatiga organizacional en los equipos de cumplimiento, quienes deben dedicar la mayor parte de su tiempo a perseguir señales falsas en lugar de concentrarse en amenazas genuinas. La paradoja resultante es evidente: un sistema diseñado para detectar actividad ilícita termina consumiendo la mayor parte de sus recursos en actividad que resulta ser legítima.
+
+\subsection{Costos del cumplimiento AML}
+
+La ineficiencia de los sistemas de monitoreo se traduce directamente en costos económicos desproporcionados. El informe anual \textit{True Cost of Financial Crime Compliance} de 2023 revela que las instituciones financieras a nivel global soportan un costo total de 206.100 millones de dólares por el cumplimiento de delitos financieros \cite{ForresterConsulting2023True2023}. Esta cifra abarca no solo la infraestructura tecnológica, sino también los recursos humanos dedicados a la investigación de alertas, la capacitación regulatoria y los procesos de auditoría interna.
+
+Estas cifras ilustran una paradoja fundamental: a pesar de la inversión masiva en sistemas de cumplimiento, el volumen de lavado de activos a nivel global no muestra señales claras de disminución. Como observa Kelkar (2024), los flujos financieros ilícitos continúan representando una amenaza significativa para la estabilidad económica internacional \cite{Kelkar2024AddressingStability}. Esta desproporción entre inversión y resultados subraya la necesidad de un cambio de paradigma en la forma en que se abordan la detección y el monitoreo de actividades sospechosas.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.9\textwidth]{chapter_2/images_ch2/enfoques_moeny_laundering.png}
+    \caption{Comparación entre monitoreo transaccional basado en reglas, con umbrales estáticos y hasta 90--98\% de falsos positivos, y un enfoque relacional basado en grafos, donde las transacciones se analizan como redes para detectar patrones estructurales sospechosos.}
+    \label{fig:tms_vs_grafos}
+\end{figure}
+
+\section{Criptomonedas y Delincuencia Financiera}
+\label{sec:cripto_delincuencia}
+
+\subsection{Seudonimato y arquitectura descentralizada}
+
+La emergencia de las criptomonedas ha transformado radicalmente el panorama del lavado de activos al introducir un medio de transferencia de valor que opera fuera de la infraestructura financiera tradicional \cite{Spotlight2021Cryptocurrencies:Finances}. Es importante realizar una distinción conceptual entre anonimato y seudonimato. Las criptomonedas como Bitcoin no proporcionan anonimato completo, sino seudonimato: cada transacción queda registrada de forma inmutable en la cadena de bloques y es públicamente verificable, pero las direcciones involucradas no están directamente vinculadas a identidades del mundo real \cite{Subashi2024CryptocurrenciesLaundering}. Esta propiedad es simultáneamente una oportunidad y un desafío para los mecanismos de detección, puesto que la disponibilidad pública de los datos transaccionales permite aplicar técnicas de análisis de redes, pero la dificultad para vincular direcciones con identidades limita la capacidad de atribución directa.
+
+\subsection{Magnitud de la actividad ilícita en criptomonedas}
+
+Los datos más recientes revelan la magnitud creciente de la actividad criminal en el ecosistema cripto. Según reportes de la industria, en 2025 el volumen ilícito en criptomonedas alcanzó los 154.000 millones de dólares, un aumento sustancial respecto a años anteriores \cite{Chainalysis2025TheReport}. Como señala Europol en su informe EU-SOCTA 2025, la explotación criminal de las criptomonedas ha trascendido el ámbito del cibercrimen para permear áreas delictivas más tradicionales como el narcotráfico y el tráfico de personas \cite{Europol2025EU2025}. Estas cifras confirman que el ecosistema de criptomonedas se ha convertido en un componente estructural del panorama financiero ilícito global, y no en un fenómeno marginal o transitorio.
+
+\section{Tipologías de Lavado de Dinero en Criptomonedas}
+\label{sec:tipologias_cripto}
+
+\subsection{Mezcladores y servicios de ofuscación}
+
+Los \textit{mixers} o \textit{tumblers} de criptomonedas representan una de las herramientas más utilizadas para la estratificación de fondos ilícitos. Funcionan como contratos inteligentes o servicios centralizados que reciben criptomonedas de múltiples usuarios, las combinan en un fondo común, y luego redistribuyen cantidades equivalentes a los participantes, rompiendo así el vínculo rastreable entre las direcciones de origen y destino. La efectividad de los mezcladores reside en que, al combinar fondos de múltiples fuentes, crean una capa de ambigüedad que dificulta significativamente el rastreo forense de los flujos individuales.
+
+\subsection{Cadenas de pelado (\textit{Peel Chains})}
+
+Las \textit{peel chains} constituyen una técnica de lavado en la que una dirección con una cantidad significativa de criptomonedas realiza transacciones sucesivas, ``pelando'' cantidades cada vez más pequeñas hacia diferentes direcciones en cada paso. Esto distribuye los fondos gradualmente a través de una cadena de direcciones intermedias, creando una estructura transaccional larga y ramificada que complica significativamente el rastreo. Esta tipología resulta particularmente relevante para el contexto de esta tesis, ya que las \textit{peel chains} generan patrones topológicos característicos en el grafo de transacciones que las GNNs podrían identificar mediante la agregación de información de vecindarios extendidos.
+
+\subsection{Saltos de cadena y puentes entre \textit{blockchains}}
+
+El \textit{chain hopping} o salto de cadena implica la conversión rápida y sucesiva de una criptomoneda a otra, generalmente utilizando diferentes \textit{blockchains}, con el propósito de dificultar el seguimiento de los fondos. Los puentes entre cadenas (\textit{cross-chain bridges}) son las herramientas tecnológicas que facilitan estas transferencias interoperables. La complejidad de detección que introduce esta técnica es considerable, ya que los analistas deben rastrear los flujos no solo dentro de una cadena de bloques, sino a través de múltiples ecosistemas con diferentes protocolos, formatos de datos y niveles de transparencia.
+
+\subsection{Otras técnicas de lavado en criptomonedas}
+
+Además de las técnicas principales, el ecosistema cripto ha desarrollado un repertorio diverso de mecanismos complementarios. El \textit{smurfing} consiste en fragmentar grandes cantidades en múltiples transacciones pequeñas que quedan por debajo de los umbrales de reporte. Los \textit{exchanges} descentralizados (DEX) permiten intercambios directos entre pares sin intermediario centralizado, eliminando un punto natural de control y vigilancia. Las \textit{privacy coins} como Monero incorporan protocolos criptográficos que ofrecen un anonimato estructural superior al del Bitcoin, haciendo que el rastreo de transacciones sea técnicamente inviable en muchos casos. Almeida et al. (2025) documentan cómo estas estrategias de dispersión y transacciones encadenadas aprovechan la estructura de red de los ecosistemas digitales \cite{Almeida2025FromTechniques}.
+
+\subsection{Comparación de técnicas de lavado}
+
+La Tabla~\ref{tab:tecnicas_lavado} sintetiza las principales técnicas de lavado de dinero empleadas en el ecosistema de criptomonedas, clasificándolas según la etapa predominante del proceso de lavado, el mecanismo operativo y la complejidad que representan para los sistemas de detección.
+
+\begin{table}[t]
+    \centering
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{|p{3.5cm}|p{2.5cm}|p{5.5cm}|p{2.5cm}|}
+    \hline
+    \textbf{Técnica} & \textbf{Etapa predominante} & \textbf{Mecanismo} & \textbf{Complejidad de detección} \\
+    \hline
+    \textit{Smurfing} / Estructuración & Colocación & Fraccionamiento de transacciones bajo umbrales de reporte & Media \\
+    \hline
+    \textit{Mixers} / \textit{Tumblers} & Estratificación & Combinación de fondos de múltiples usuarios para romper trazabilidad & Alta \\
+    \hline
+    \textit{Peel Chains} & Estratificación & Transferencias sucesivas de montos decrecientes a múltiples direcciones & Alta \\
+    \hline
+    \textit{Chain Hopping} & Estratificación & Conversión rápida entre diferentes \textit{blockchains} & Muy alta \\
+    \hline
+    \textit{Cross-chain Bridges} & Estratificación & Puentes tecnológicos para transferir valor entre \textit{blockchains} distintas & Muy alta \\
+    \hline
+    \textit{Trading} en DEX & Estratificación & Intercambio directo P2P sin intermediario centralizado & Alta \\
+    \hline
+    \textit{Privacy Coins} & Estrat./Integ. & Protocolos criptográficos que anonimizan transacciones por diseño & Muy alta \\
+    \hline
+    Compra de activos & Integración & Adquisición de bienes inmuebles o de lujo con cripto convertido & Baja--Media \\
+    \hline
+    \end{tabular}
+    \caption{Principales técnicas de lavado de dinero en criptomonedas, clasificadas por etapa, mecanismo y complejidad de detección.}
+    \label{tab:tecnicas_lavado}
+\end{table}
+
+\section{Desafíos de la Detección de Fraude Financiero en el Ecosistema Cripto}
+\label{sec:desafios_deteccion}
+
+\subsection{Desafíos operativos y regulatorios}
+
+La detección de lavado de dinero en criptomonedas enfrenta un conjunto interrelacionado de desafíos que trascienden las capacidades de los sistemas convencionales. En primer lugar, el seudonimato inherente a las criptomonedas dificulta la identificación de las partes involucradas, ya que las direcciones de billeteras no están vinculadas de forma directa a identidades verificadas. En segundo lugar, la naturaleza transfronteriza de las transacciones genera desafíos jurisdiccionales significativos, puesto que una misma operación puede involucrar actores en múltiples países con marcos regulatorios diferentes o incompatibles. En tercer lugar, la velocidad de las transacciones en el ecosistema cripto supera ampliamente la capacidad de respuesta de los mecanismos tradicionales de monitoreo \cite{Subashi2024CryptocurrenciesLaundering}. Estos tres factores combinados crean un entorno en el que las técnicas convencionales de detección resultan estructuralmente insuficientes.
+
+\subsection{La brecha entre regulación y realidad operativa}
+
+Existe una tensión inherente entre el ritmo de innovación en el ecosistema cripto y la capacidad de los marcos regulatorios para adaptarse. Mientras que nuevas técnicas de lavado, plataformas descentralizadas y mecanismos de ofuscación surgen continuamente, los marcos normativos requieren procesos deliberativos extensos para su actualización. Este desfase genera ventanas de oportunidad que los actores ilícitos explotan de manera sistemática. El contexto regulatorio fragmentado es particularmente relevante para la presente tesis, ya que subraya la necesidad de desarrollar herramientas de detección que puedan operar de forma efectiva basándose en los patrones estructurales y relacionales que las transacciones exhiben dentro de la red, independientemente de la capacidad de las regulaciones para mantener el ritmo de la innovación criminal.
+
+\section{Del Monitoreo Basado en Reglas hacia Enfoques Estructurales}
+\label{sec:hacia_grafos}
+
+\subsection{Limitaciones fundamentales del enfoque tabular}
+
+La limitación estructural común a los sistemas tradicionales de detección AML es su tratamiento de las transacciones como eventos aislados e independientes. Los TMS convencionales analizan cada transacción en función de sus atributos individuales ---monto, frecuencia, geolocalización, temporalidad--- sin considerar las relaciones topológicas entre las entidades involucradas. Como se ha mostrado a lo largo de este capítulo, las tipologías contemporáneas de lavado en criptomonedas se caracterizan precisamente por explotar patrones relacionales que solo son visibles cuando se analiza la estructura de la red transaccional en su conjunto.
+
+\subsection{Transacciones financieras como grafos}
+
+La representación de redes transaccionales como grafos ofrece un marco conceptual natural para abordar las limitaciones del enfoque tabular. En este paradigma, las entidades financieras se representan como nodos del grafo, mientras que las transacciones entre ellas constituyen las aristas. Esta formulación permite capturar propiedades fundamentales de las redes financieras que son invisibles para los modelos tabulares, tales como la centralidad de determinados nodos, la existencia de comunidades densamente conectadas, la presencia de cadenas de transacciones sospechosamente largas o la formación de ciclos que sugieren mecanismos de estratificación.
+
+\subsection{El Elliptic Dataset como referente}
+
+En el contexto específico de la detección AML en Bitcoin, el \textit{Elliptic Dataset} se ha consolidado como uno de los conjuntos de datos de referencia más importantes. Este dataset contiene 203.769 nodos (transacciones de Bitcoin) conectados por 234.355 aristas, donde cada nodo posee 166 características y una etiqueta forense verificada (lícita, ilícita o desconocida). El trabajo pionero de Weber et al. (2019) demostró que la representación de la red de transacciones Bitcoin como un grafo permite capturar patrones estructurales que los modelos tabulares no pueden identificar \cite{Weber2019Anti-MoneyForensics}. Unagar y Borisaniya (2025) confirman que los métodos basados en grafos representan el estado más avanzado de la técnica para este dominio \cite{Unagar2025SurveyXAI}. La elección del \textit{Elliptic Dataset} como base experimental de esta tesis se fundamenta en su consolidación como estándar de la comunidad científica y en la disponibilidad de etiquetas verificadas que permiten una evaluación rigurosa.
+
+\subsection{Hacia la necesidad de modelos explicables}
+
+En un entorno donde las decisiones automatizadas pueden derivar en el bloqueo de cuentas o investigaciones con implicaciones jurídicas significativas, la capacidad de explicar y justificar las alertas generadas es tan importante como su precisión predictiva. Los marcos regulatorios analizados en este capítulo ---desde las 40 Recomendaciones del GAFI hasta las directrices del Comité de Basilea--- exigen que las instituciones financieras puedan demostrar la razonabilidad de sus decisiones de monitoreo. Esto implica que los modelos de detección deben producir no solo una clasificación binaria, sino también una justificación comprensible del porqué. Este requisito conecta directamente con el objeto central de la presente tesis: la evaluación de la estabilidad de los métodos de explicabilidad (XAI) aplicados a modelos de grafos para detección AML, que se desarrollará a partir del Capítulo~\ref{ch:fundamentos_ia}.

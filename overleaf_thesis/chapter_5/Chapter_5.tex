@@ -1,0 +1,70 @@
+\chapter{DISCUSIÓN}
+\label{ch:discusion}
+
+% ============================================
+% NOTA: Este capítulo se completará cuando los resultados del Capítulo 4
+% estén disponibles. La estructura refleja los ejes de análisis derivados
+% de los objetivos específicos y la brecha de investigación.
+% ============================================
+
+Este capítulo presenta un análisis crítico de los resultados obtenidos en el Capítulo~\ref{ch:resultados}, vinculándolos con el estado del arte revisado en el Capítulo 1, con los fundamentos técnicos desarrollados en el Capítulo~\ref{ch:fundamentos_ia} y con el diseño metodológico del Capítulo~\ref{ch:metodologia}. La discusión se organiza en torno a los cuatro ejes principales de la investigación: el impacto del desbalance, la resiliencia arquitectónica, el efecto de las técnicas de balanceo y la identificación de configuraciones óptimas.
+
+\section{Degradación de la Estabilidad Explicativa bajo Desbalance}
+\label{sec:disc_degradacion}
+
+% TODO: Discutir cómo se comporta la estabilidad (Jaccard, Spearman)
+% a medida que el desbalance se intensifica (1:1 → 1:100).
+% Vincular con hallazgos de Rai et al. (2025) y Fujiwara (2024).
+% Discutir si la degradación es gradual o presenta puntos de quiebre.
+
+\section{Resiliencia Arquitectónica: GCN vs. GraphSAGE vs. GAT vs. TAGCN}
+\label{sec:disc_arquitecturas}
+
+% TODO: Discutir qué arquitectura ofrece mejores garantías de estabilidad.
+% ¿Los mecanismos de atención (GAT) producen explicaciones más estables?
+% ¿Los filtros multi-hop (TAGCN) ayudan o dificultan la consistencia?
+% Vincular con la teoría de message passing del Capítulo 3.
+
+\section{Impacto de las Estrategias de Balanceo sobre la Explicabilidad}
+\label{sec:disc_balanceo}
+
+% TODO: Discutir si Class Weighting y Focal Loss estabilizan o
+% distorsionan las explicaciones.
+% ¿El ajuste de la función de pérdida mejora la fidelidad explicativa?
+% ¿Hay trade-offs entre estabilidad y fidelidad?
+% Vincular con la discusión del Capítulo 3 sobre GraphSMOTE (excluido de v1).
+
+\section{Comparación entre Explicadores: GNNExplainer, PGExplainer y GNNShap}
+\label{sec:disc_explicadores}
+
+% TODO: Discutir el comportamiento comparativo de los tres explicadores.
+% ¿GNNShap es más estable por su fundamentación teórica (Shapley)?
+% ¿PGExplainer es más consistente por su naturaleza parametrizada?
+% ¿GNNExplainer es más sensible al desbalance por su optimización local?
+% Vincular con Gawantka et al. (2024), Agarwal et al. (2022).
+
+\section{Hacia una Tríada Óptima}
+\label{sec:disc_triada}
+
+% TODO: Discutir si existe una combinación claramente superior.
+% ¿Hay dominancia de Pareto entre configuraciones?
+% Implicaciones prácticas para el despliegue en entornos regulados.
+% Limitaciones de la recomendación (generalización a otros datasets).
+
+\section{Implicaciones para la Industria AML}
+\label{sec:disc_implicaciones}
+
+% TODO: Discutir implicaciones prácticas de los hallazgos:
+% - Para equipos de cumplimiento y analistas forenses
+% - Para el diseño de sistemas de detección automatizados
+% - Para la regulación de IA en finanzas
+% - Para la auditabilidad de decisiones algorítmicas
+
+\section{Limitaciones del Estudio}
+\label{sec:disc_limitaciones}
+
+% TODO: Discutir limitaciones identificadas durante la experimentación:
+% - Restricción a un solo dataset (Elliptic)
+% - Exclusión de GraphSMOTE en v1
+% - Limitaciones computacionales
+% - Generalización a otros dominios financieros
